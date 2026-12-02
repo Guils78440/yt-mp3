@@ -1,3 +1,4 @@
+- Nouveau logo (lecture + téléchargement + étincelle IA), affiché dans la barre des tâches, la barre de titre, le raccourci du bureau et sur la télécommande du téléphone
 - Playlists et albums Deezer : colle le lien, chaque titre est retrouvé sur YouTube (version album en priorité) et enregistré avec le nom, l’album et la pochette de Deezer
 - Suivi des playlists Deezer : les titres que tu y ajoutes se téléchargent tout seuls
 - Titre Deezer introuvable : la loupe te laisse choisir toi-même la bonne version
