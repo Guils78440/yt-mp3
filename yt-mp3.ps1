@@ -4,7 +4,7 @@
 # =====================================================================
 
 $ErrorActionPreference = 'Stop'
-$AppVersion = '4.2.1'   # à incrémenter à chaque évolution (voir CHANGELOG dans l'interface)
+$AppVersion = '4.3.0'   # à incrémenter à chaque évolution (voir CHANGELOG dans l'interface)
 # Dossier de l'application : celui du script (version installée) ou celui du .bat (version portable)
 $Root = $PSScriptRoot
 if ($env:YTMP3_DIR) { $Root = $env:YTMP3_DIR.TrimEnd('\', '/') }
@@ -807,6 +807,9 @@ kbd{font-size:11px;background:rgba(255,255,255,.06);border:1px solid rgba(255,25
 .cpmix .acts{display:flex;gap:8px;flex-wrap:wrap}
 .cpmix button{min-height:38px;padding:0 13px;border-radius:10px;border:1px solid rgba(255,255,255,.16);font-size:13px}
 .tag.nrg{color:var(--warn)}
+.tag.dz{color:#a238ff;border-color:#a238ff55}
+.dzinfo{font-size:12.5px;color:var(--muted);margin-top:8px}
+.rollb{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}.rollb .lnk{font-size:12.5px;color:var(--muted)}
 .setpanel .sh{flex-wrap:wrap;row-gap:4px;gap:8px}.setpanel .sh .count:empty{display:none}.setpanel .sh .lnk{font-size:12.5px}.setpanel .sh h2{white-space:nowrap}.setpanel .sh .lnk{white-space:nowrap}
 .tltxt{margin:14px 0 0;max-height:46vh;overflow:auto;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:12px 14px;font:12.5px/1.6 var(--f-mono);white-space:pre-wrap;color:var(--text)}
 #tlorig button:disabled{opacity:.35;cursor:default}
@@ -862,7 +865,7 @@ kbd{font-size:11px;background:rgba(255,255,255,.06);border:1px solid rgba(255,25
     <form id="form">
       <div class="field">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg>
-        <input id="url" placeholder="Colle un lien, cherche un titre ou demande : zouk autour de 100 BPM…" autocomplete="off" spellcheck="false">
+        <input id="url" placeholder="Colle un lien YouTube ou une playlist Deezer, cherche un titre ou demande : zouk autour de 100 BPM…" autocomplete="off" spellcheck="false">
         <button type="button" class="paste" id="paste"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></svg>Coller</button>
       </div>
       <div class="row">
@@ -1218,6 +1221,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const I = {
+  find:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg>',
   x:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>',
   retry:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>',
   play:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg>',
@@ -1301,6 +1305,7 @@ async function api(path, body){
 
 
 /* --- Ajout --- */
+const DZ_RE = /deezer\.com\/(\w{2}(-\w{2})?\/)?(playlist|album)\/\d+|deezer\.page\.link\/|link\.deezer\.com\/|dzr\.page\.link\//;
 function extract(text){ return [...new Set((String(text).match(/https?:\/\/[^\s"'<>]+/g) || []))]; }
 async function add(text){
   const urls = extract(text);
@@ -1308,7 +1313,7 @@ async function add(text){
     if (String(text).trim()) { if (cpRun(text)) return; return search(text); }
     toast('Colle un lien ou tape une recherche', 'err'); return;
   }
-  if (urls.length === 1 && /youtu.*[?&]list=[\w-]+/.test(urls[0])) {
+  if (urls.length === 1 && (/youtu.*[?&]list=[\w-]+/.test(urls[0]) || DZ_RE.test(urls[0]))) {
     $('#url').value = ''; plOpen = true; plKey = '';
     try { render(await api('/api/plinfo', {url: urls[0]})); } catch(e){ toast(e.message, 'err'); }
     return;
@@ -1328,7 +1333,9 @@ function updateGo(){ const v = $('#url').value; $('#go').innerHTML = (!v.trim() 
 $('#url').addEventListener('input', updateGo); updateGo();
 const added = new Set();
 let searchKey = '';
+let dzPick = null;
 async function search(q){
+  if (!q) dzPick = null;
   try { render(await api('/api/search', {q})); } catch(e){ toast(e.message, 'err'); }
 }
 $('#sclose').innerHTML = I.x;
@@ -1341,6 +1348,11 @@ $('#sres').addEventListener('click', async e => {
   if (e.target.closest('#smore')) { try { render(await api('/api/search', {q: state.search.q, more: true})); } catch(err){ toast(err.message, 'err'); } return; }
   const b = e.target.closest('[data-add]'); if (!b || b.classList.contains('done')) return;
   const u = b.dataset.add;
+  if (dzPick) {   // version choisie à la main pour un titre Deezer introuvable : garde le nom, l'album et la pochette Deezer
+    try { render(await api('/api/dzpick', {id: dzPick, url: u})); added.add(u); searchKey = ''; dzPick = null; search(''); toast('Version choisie : téléchargement lancé', 'ok'); }
+    catch(err){ toast(err.message, 'err'); }
+    return;
+  }
   try { render(await api('/api/add', {urls:[u]})); added.add(u); searchKey = ''; render(state); toast('Ajouté à la file'); }
   catch(err){ toast(err.message, 'err'); }
 });
@@ -1392,6 +1404,7 @@ document.addEventListener('drop', e => { e.preventDefault(); add(e.dataTransfer.
 
 /* --- Journal des versions : ajouter une entrée en tête à chaque évolution --- */
 const CHANGELOG = [
+  ['4.3', '02/12/2026', ['Playlists et albums Deezer : colle le lien, chaque titre est retrouvé sur YouTube (version album en priorité) et enregistré avec le nom, l’album et la pochette de Deezer', 'Suivi des playlists Deezer : les titres que tu y ajoutes se téléchargent tout seuls', 'Titre Deezer introuvable : la loupe te laisse choisir toi-même la bonne version', 'Paramètres > Mises à jour : bouton « Revenir à la version précédente »']],
   ['4.2.1', '24/11/2026', ['Correction : YT MP3 ne s’arrête plus quand sa fenêtre reste longtemps ouverte en arrière-plan (Edge la met en veille) ; il ne s’arrête que si la fenêtre est vraiment fermée']],
   ['4.2', '22/11/2026', ['Prochain titre idéal : le copilote du Mix propose 3 morceaux selon le tempo, la tonalité et l’énergie, en évitant le même artiste deux fois de suite', 'Énergie de chaque morceau estimée sur 10 (⚡ dans la bibliothèque du Mix), avec un choix Calmer / Garder / Monter pour la suite', 'Tracklist de soirée : chaque morceau passé dans la salle est noté avec l’heure, à copier (YouTube, Mixcloud) ou enregistrer en .txt, calée si besoin sur ton enregistrement du mix']],
   ['4.1', '22/11/2026', ['Limiteur de sortie sur le Mix : le son ne sature plus quand tu empiles sirènes et gunshots sur le morceau (bouton « Limiteur », il s’allume quand il travaille)', 'Voix / Instru en direct sur chaque platine : pour les morceaux séparés, la bascule est instantanée, sans coupure ni décalage', 'Dubplates parlées : tape « Big up… pull up selecta ! », une voix Windows le dit avec les effets sound system, prêt pour un pad', 'Nouvelle page de pads BOUCLES : repère + boucle en un clic, sauts de 4 ou 16 temps calés sur le rythme, boucle ½ et ×2', 'Barre latérale : la durée totale de la bibliothèque s’affiche à côté du nombre de titres']],
@@ -1666,17 +1679,23 @@ function renderUpdate(s){
   else if (u.state === 'ajour') html = `<div class="updst ok-txt">✓ Tu as la dernière version (v${esc(s.appVersion)}).</div><button class="btn-ghost" data-act="checkupdate">Vérifier à nouveau</button>`;
   else if (u.state === 'erreur') html = `<p class="st err" style="white-space:normal;margin-bottom:12px">${esc(u.error)}</p><button class="btn-ghost" data-act="checkupdate">Réessayer</button>`;
   else html = `<button class="btn-ghost" data-act="checkupdate">Rechercher une mise à jour</button>`;
+  if (u.prev && u.canApply && !u.planned) html += `<div class="rollb"><button class="lnk" id="rollback">Revenir à la version précédente (v${esc(u.prev)})</button></div>`;
   $('#updbox').innerHTML = html;
+  const rb = $('#rollback'); if (rb) rb.onclick = async () => {
+    if (!confirm(`Revenir à la v${u.prev} ?\n\nYT MP3 redémarre dans l’ancienne version. Ta bibliothèque et tes réglages ne bougent pas, et tu pourras réinstaller la v${s.appVersion} plus tard depuis cet écran.`)) return;
+    try { localStorage.setItem('updDismissed', s.appVersion); } catch {}   // l'ancienne version ne reproposera pas tout de suite celle-ci
+    try { const r = await api('/api/rollback', {}); if (r.error) { toast(r.error, 'err'); return; } showUpdating(u.prev, true); } catch(e){ toast(e.message, 'err'); }
+  };
   const b = $('#doUpdate'); if (b) b.onclick = () => startUpdate(u);
   const c = $('#cancelPlan'); if (c) c.onclick = async () => { try { render(await api('/api/cancelupdate', {})); toast('Mise à jour programmée annulée'); } catch {} };
 }
 
 // Lance la mise à jour : tout de suite, ou à la fin des téléchargements en cours
 let updatePlanned = false;
-function showUpdating(v){
+function showUpdating(v, back){
   updating = true; hideDlg();
   $('#ov').classList.add('show');
-  $('#ovbox').innerHTML = `<div class="spin"></div><h3>Mise à jour vers v${esc(v)}</h3><p>YT MP3 redémarre, la fenêtre va se recharger toute seule…</p>`;
+  $('#ovbox').innerHTML = `<div class="spin"></div><h3>${back ? 'Retour à la' : 'Mise à jour vers'} v${esc(v)}</h3><p>YT MP3 redémarre, la fenêtre va se recharger toute seule…</p>`;
 }
 async function startUpdate(u){
   const btns = [$('#doUpdate'), $('#dlgGo')].filter(Boolean);
@@ -3355,6 +3374,12 @@ document.body.addEventListener('click', async e => {
   const act = b.dataset.act, id = b.dataset.id;
   // Lecture dans le lecteur intégré
   if (act === 'play') { playFrom(id, 'orig'); return; }
+  if (act === 'dzsearch') {
+    const it = (state.queue || []).find(x => x.id === id); if (!it || !it.dz) return;
+    await search(`${it.dz.artist} ${it.dz.title}`); dzPick = id;
+    toast('Choisis la bonne version : elle gardera le nom, l’album et la pochette Deezer');
+    window.scrollTo({ top: 0, behavior: 'smooth' }); return;
+  }
   if (act === 'playstem') { playFrom(id, b.dataset.stem); return; }
   if (act === 'setup') toast('Mise à jour en cours…');
   if (act === 'separate' && state && state.separation && state.separation.state !== 'pret'){
@@ -3374,7 +3399,7 @@ document.body.addEventListener('click', async e => {
 });
 
 /* --- Rendu --- */
-const label = {attente:'En attente', analyse:'Analyse de la source', telechargement:'Téléchargement', conversion:'Conversion MP3', erreur:'Erreur'};
+const label = {attente:'En attente', recherche:'Recherche sur YouTube', analyse:'Analyse de la source', telechargement:'Téléchargement', conversion:'Conversion MP3', erreur:'Erreur'};
 function render(s){
   if (!s) return;
   state = s;
@@ -3423,12 +3448,12 @@ function render(s){
     const pct = it.status === 'telechargement' ? ` · ${String(it.progress).replace('.', ',')} %` : '';
     const hint = err && it.blocked && st.cookies !== 'firefox' ? `<button class="lnk" style="color:var(--a1);margin-left:8px" data-goto="set">Activer la session Firefox</button>` : '';
     const sub = err ? `<span class="st err">${esc(it.error)}</span>${hint}`
-              : `${esc(it.uploader || it.url)}${qtag(it)}${it.attempt ? `<span class="tag">Tentative ${it.attempt + 1}/${it.tries}</span>` : ''}`;
-    const ind = it.status === 'conversion' || it.status === 'analyse' || (it.status === 'telechargement' && !it.progress);
-    const bar = (it.status === 'telechargement' || it.status === 'conversion' || it.status === 'analyse')
+              : `${esc(it.uploader || it.url)}${it.dz ? '<span class="tag dz">Deezer</span>' : ''}${qtag(it)}${it.attempt ? `<span class="tag">Tentative ${it.attempt + 1}/${it.tries}</span>` : ''}`;
+    const ind = it.status === 'conversion' || it.status === 'analyse' || it.status === 'recherche' || (it.status === 'telechargement' && !it.progress);
+    const bar = (it.status === 'telechargement' || it.status === 'conversion' || it.status === 'analyse' || it.status === 'recherche')
       ? `<div class="bar ${ind ? 'ind' : ''}"><i style="width:${it.progress}%"></i></div>` : '';
     const acts = err
-      ? `<button class="ib" data-act="retry" data-id="${it.id}" title="Réessayer">${I.retry}</button><button class="ib" data-act="dismiss" data-id="${it.id}" title="Retirer">${I.x}</button>`
+      ? `${it.dz ? `<button class="ib" data-act="dzsearch" data-id="${it.id}" title="Choisir moi-même la version sur YouTube">${I.find}</button>` : ''}<button class="ib" data-act="retry" data-id="${it.id}" title="Réessayer">${I.retry}</button><button class="ib" data-act="dismiss" data-id="${it.id}" title="Retirer">${I.x}</button>`
       : `<button class="ib del" data-act="cancel" data-id="${it.id}" title="Annuler">${I.x}</button>`;
     return `<div class="item">${thumb(id, it.duration, false, it.thumb)}<div class="meta"><div class="t">${esc(it.title || (it.status === 'attente' ? 'Dans la file d\'attente' : 'Analyse en cours…'))}</div><div class="s">${sub}</div>${bar}</div>${err ? '' : `<span class="st">${label[it.status]}${pct}</span>`}<div class="acts">${acts}</div></div>`;
   }).join('');
@@ -3469,20 +3494,26 @@ function renderPl(p){
   $('#pldlg').classList.toggle('show', plOpen && p.status && p.status !== 'vide');
   if (!plOpen || !p.status || p.status === 'vide') return;
   const k = JSON.stringify(p); if (k === plKey) return; plKey = k;
-  if (p.status === 'lecture') { box.innerHTML = `<div class="spin"></div><h3>Lecture de la playlist…</h3><p>YT MP3 récupère la liste des titres.</p><div class="dlg-btns"><button class="btn-ghost" id="plno">Annuler</button></div>`; return; }
+  if (p.status === 'lecture') { box.innerHTML = `<div class="spin"></div><h3>Lecture de la playlist${p.dz ? ' Deezer' : ''}…</h3><p>YT MP3 récupère la liste des titres.</p><div class="dlg-btns"><button class="btn-ghost" id="plno">Annuler</button></div>`; return; }
+  if (p.status === 'erreur' && p.dz) {
+    box.innerHTML = `<h3 style="margin-top:0">Lien Deezer illisible</h3><p>${esc(p.error || 'Cette playlist est privée, vide ou introuvable.')}</p><div class="dlg-btns"><button class="btn-ghost" id="plno">Fermer</button></div>`;
+    return;
+  }
   if (p.status === 'erreur') {
     box.innerHTML = `<h3 style="margin-top:0">Playlist illisible</h3><p>Cette playlist est privée, vide ou introuvable.${p.single ? ' Tu peux quand même télécharger le titre seul.' : ''}</p>
       <div class="dlg-btns"><button class="btn-ghost" id="plno">Fermer</button>${p.single ? '<button class="go" data-pl="one">Ce titre seulement</button>' : ''}</div>`;
     return;
   }
   const canFollow = !p.radio && p.listId;
+  const what = p.dzType === 'album' ? 'cet album' : 'cette playlist';
   box.innerHTML = `<div class="dlg-ic">${I.note}</div><h3>${esc(p.title)}</h3>
-    <p>${p.count} titre${p.count > 1 ? 's' : ''}${p.radio ? ' · mix généré par YouTube (limité aux 25 premiers)' : ''}</p>
+    <p>${p.count} titre${p.count > 1 ? 's' : ''}${p.radio ? ' · mix généré par YouTube (limité aux 25 premiers)' : ''}${p.dz ? ` · ${p.dzType === 'album' ? 'album' : 'playlist'} Deezer` : ''}</p>
+    ${p.dz ? `<p class="dzinfo">Chaque titre est cherché sur YouTube (version album en priorité), puis enregistré avec le nom, l’album et la pochette de Deezer. Les titres déjà dans ta bibliothèque sont ignorés.</p>` : ''}
     <div class="plsample">${(p.sample || []).map(t => `<i>${esc(t)}</i>`).join('')}${p.count > 5 ? `<i>… et ${p.count - 5} autre${p.count - 5 > 1 ? 's' : ''}</i>` : ''}</div>
     ${canFollow ? (p.followed ? `<p style="margin-top:12px;color:var(--ok)">✓ Tu suis déjà cette playlist.</p>` :
-      `<label class="chk"><input type="checkbox" id="plfollow"><span>Suivre cette playlist<small>(les prochains titres ajoutés seront téléchargés tout seuls)</small></span></label>`) : ''}
+      `<label class="chk"><input type="checkbox" id="plfollow"><span>Suivre ${what}<small>(les prochains titres ajoutés${p.dz ? ' sur Deezer' : ''} seront téléchargés tout seuls)</small></span></label>`) : ''}
     <div class="dlg-choice">
-      <button class="go" data-pl="all">Télécharger toute la playlist (${p.count})</button>
+      <button class="go" data-pl="all">Télécharger ${p.dzType === 'album' ? 'tout l’album' : 'toute la playlist'} (${p.count})</button>
       ${p.single ? '<button class="btn-ghost" data-pl="one">Ce titre seulement</button>' : ''}
       ${canFollow && !p.followed ? '<button class="btn-ghost" data-pl="follow">Suivre sans télécharger l\'existant</button>' : ''}
       <button class="lnk" id="plno" style="align-self:center;margin-top:4px">Annuler</button>
@@ -3495,8 +3526,10 @@ $('#pldlg').addEventListener('click', async e => {
   const body = b.dataset.pl === 'all' ? { all: true, follow: !!(f && f.checked) } : b.dataset.pl === 'follow' ? { all: false, follow: true } : { all: false, follow: false };
   plOpen = false; $('#pldlg').classList.remove('show');
   try {
-    render(await api('/api/addplaylist', body));
-    toast(body.all ? `${p.count} titres ajoutés à la file` : body.follow ? `Playlist « ${p.title} » suivie` : 'Ajouté à la file');
+    const r = await api('/api/addplaylist', body);
+    if (r && r.queue) render(r);
+    const n = r && r.added !== undefined ? r.added : p.count;
+    toast(body.all ? (n ? `${n} titre${n > 1 ? 's' : ''} ajouté${n > 1 ? 's' : ''} à la file` : 'Tous ces titres sont déjà dans ta bibliothèque') : body.follow ? `Playlist « ${p.title} » suivie` : 'Ajouté à la file');
     if (body.all && body.follow) toast(`Playlist « ${p.title} » suivie`, 'ok');
   } catch(err){ toast(err.message, 'err'); }
 });
@@ -3504,7 +3537,7 @@ let fwKey = '';
 function renderFollows(s){
   const f = s.follows || [], k = JSON.stringify(f) + s.followBusy; if (k === fwKey) return; fwKey = k;
   $('#plbox').innerHTML = !f.length ? `<p style="margin:12px 0 0;color:var(--muted)">Aucune playlist suivie pour l'instant.</p>` :
-    f.map(x => `<div class="fwrow"><div class="ft"><b>${esc(x.title)}</b><span>${x.count} titre${x.count > 1 ? 's' : ''} connus · vérifiée le ${esc(x.last || '—')}</span></div>
+    f.map(x => `<div class="fwrow"><div class="ft"><b>${esc(x.title)}${x.dz ? ' <span class="tag dz">Deezer</span>' : ''}</b><span>${x.count} titre${x.count > 1 ? 's' : ''} connus · vérifiée le ${esc(x.last || '—')}</span></div>
       <button class="lnk" data-unfollow="${esc(x.listId)}">Ne plus suivre</button></div>`).join('') +
     `<div class="row" style="margin-top:12px"><button class="btn-ghost" id="fwcheck" ${s.followBusy ? 'disabled' : ''}>${s.followBusy ? 'Vérification…' : 'Vérifier maintenant'}</button></div>`;
 }
@@ -4914,6 +4947,20 @@ function Start-Next {
     if (-not $item) { return }
 
     $script:logFile = Join-Path $Data ('job-' + $item.id + '.log')
+    if ($item.dz -and -not $item.url) {
+        # Titre Deezer : on cherche d'abord sur YouTube Music (versions album), puis sur YouTube
+        $item.status = 'recherche'; $item.phase = 'resolve'
+        $qs = "$($item.dz.artist) $($item.dz.title)"
+        $a = @('--encoding', 'utf-8', '--flat-playlist', '--no-warnings', '--print', '[R]%(id)s|%(duration)s|%(artists.0,artist,channel,uploader)s|%(title)s')
+        if ($item.resolveStep -eq 0) { $a += @('--playlist-end', '5', ('https://music.youtube.com/search?q=' + [uri]::EscapeDataString($qs) + '#songs')) }
+        else { $a += ('ytsearch6:' + $qs) }
+        if ($script:settings.cookies -eq 'firefox') { $a += @('--cookies-from-browser', 'firefox') }
+        $argLine = ($a | ForEach-Object { Quote $_ }) -join ' '
+        $script:proc = Start-Process -FilePath $YtDlp -ArgumentList $argLine -NoNewWindow -PassThru -RedirectStandardOutput $script:logFile -RedirectStandardError ($script:logFile + '.err')
+        $null = $script:proc.Handle
+        $script:current = $item
+        return
+    }
     $a = @('--encoding', 'utf-8', '--no-playlist', '-f', 'bestaudio/best')
 
     if (-not $item.analysed) {
@@ -4938,9 +4985,10 @@ function Start-Next {
         )
         # Nom de fichier et tags propres + pochette carrée
         $outName = '%(title)s'
-        $item.cleaned = [bool]($script:settings.clean -and $item.cleanTitle)
+        $item.cleaned = [bool](($script:settings.clean -or $item.dz) -and $item.cleanTitle)
         if ($item.cleaned) {
             $a += @('--parse-metadata', (Get-MetaArg $item.cleanTitle 'title'))
+            if ($item.dz -and $item.dz.album) { $a += @('--parse-metadata', (Get-MetaArg $item.dz.album 'album')) }
             $base = $item.cleanTitle
             if ($item.cleanArtist) {
                 $a += @('--parse-metadata', (Get-MetaArg $item.cleanArtist 'artist'))
@@ -5020,6 +5068,22 @@ function Update-Job {
     if (-not $script:proc.HasExited) { return }
     $code = $script:proc.ExitCode
 
+    if ($item.phase -eq 'resolve') {
+        if ($item.status -ne 'annule') {
+            $m = Get-DeezerMatch $item.dz $script:logFile ($item.resolveStep -eq 0)
+            if ($m -and $m.score -ge 55) {
+                $item.url = "https://www.youtube.com/watch?v=$($m.id)"; $item.vid = $m.id; $item.match = $m.title; $item.status = 'attente'
+            } elseif ($item.resolveStep -eq 0) {
+                $item.resolveStep = 1; $item.status = 'attente'
+            } else {
+                $item.status = 'erreur'
+                $item.error = 'Pas trouvé sur YouTube avec certitude : clique sur la loupe pour choisir toi-même la bonne version'
+            }
+        }
+        Remove-JobLogs; $script:proc = $null; $script:current = $null
+        Start-Next
+        return
+    }
     if ($item.phase -eq 'probe') {
         # Fin de l'analyse : on fixe le débit utile, puis on enchaîne sur le téléchargement.
         # Si l'analyse échoue, le téléchargement donnera l'erreur réelle (avec ses nouvelles tentatives).
@@ -5030,7 +5094,11 @@ function Update-Job {
             }
             $item.srcCodec = Get-CodecName $item.srcCodecRaw
             if ($item.auto) { $item.quality = Get-Target $item.srcAbrRaw $item.srcCodecRaw }
-            if ($script:settings.clean -and $item.title) {
+            if ($item.dz) {
+                # Titre venu de Deezer : nom, artiste et album exacts de Deezer
+                $item.cleanArtist = $item.dz.artist; $item.cleanTitle = $item.dz.title
+                $item.title = $item.dz.title; $item.uploader = $item.dz.artist
+            } elseif ($script:settings.clean -and $item.title) {
                 $cm = Get-CleanMeta $item.title $item.uploader $item.rawArtist $item.rawTrack
                 $item.cleanArtist = $cm[0]; $item.cleanTitle = $cm[1]
                 if ($item.cleanTitle) { $item.title = $item.cleanTitle; if ($item.cleanArtist) { $item.uploader = $item.cleanArtist } }
@@ -5040,6 +5108,7 @@ function Update-Job {
         }
     } elseif ($item.status -ne 'annule') {
         if ($code -eq 0 -and $item.file -and (Test-Path -LiteralPath $item.file)) {
+            if ($item.dz -and $item.dz.cover) { Set-Mp3Cover $item.file $item.dz.cover }
             $fi = Get-Item -LiteralPath $item.file
             $h = [PSCustomObject]@{
                 id = $item.id; vid = $item.vid; title = $item.title; uploader = $item.uploader
@@ -5047,6 +5116,7 @@ function Update-Job {
                 srcAbr = $item.srcAbr; srcCodec = $item.srcCodec; thumb = $item.thumb; normalized = $item.normalized; trimmed = $item.trimmed; cleaned = $item.cleaned
                 chapters = $item.chapters; date = (Get-Date).ToString('dd/MM/yyyy HH:mm')
             }
+            if ($item.dz) { $h | Add-Member -NotePropertyName dz -NotePropertyValue $item.dz.id -Force; if ($item.dz.cover) { $h.thumb = $item.dz.cover } }
             # Un même titre retéléchargé remplace l'ancienne entrée (même fichier)
             foreach ($old in @($history | Where-Object { (Get-HistPath $_) -eq $fi.FullName })) { $history.Remove($old) }
             [void]$history.Insert(0, $h)
@@ -5517,6 +5587,44 @@ function Invoke-SelfUpdate {
     }
 }
 
+# Retour à la version précédente : échange yt-mp3.ps1 et yt-mp3.ps1.precedent (on peut revenir à la plus récente ensuite)
+$script:prevVer = @{ t = $null; v = '' }
+function Get-PrevVersion {
+    if (-not $CanSelfUpdate) { return '' }
+    $f = $SelfPath + '.precedent'
+    if (-not (Test-Path -LiteralPath $f)) { return '' }
+    $t = (Get-Item -LiteralPath $f).LastWriteTimeUtc
+    if ($script:prevVer.t -ne $t) {
+        $v = ''
+        try { $m = [regex]::Match([IO.File]::ReadAllText($f, [Text.Encoding]::UTF8), "(?m)^\`$AppVersion = '([0-9.]+)'"); if ($m.Success) { $v = $m.Groups[1].Value } } catch {}
+        $script:prevVer = @{ t = $t; v = $v }
+    }
+    if ($script:prevVer.v -eq $AppVersion) { return '' }
+    return $script:prevVer.v
+}
+function Invoke-Rollback {
+    $pv = Get-PrevVersion
+    if (-not $pv) { return 'Aucune version précédente n''est disponible.' }
+    if (Test-Busy) { return 'Attends la fin des téléchargements et séparations en cours, puis réessaie.' }
+    $prev = $SelfPath + '.precedent'; $swap = $SelfPath + '.echange'
+    try {
+        $errs = $null
+        [void][Management.Automation.Language.Parser]::ParseFile($prev, [ref]$null, [ref]$errs)
+        if ($errs -and $errs.Count) { throw 'la copie de la version précédente est abîmée.' }
+        Copy-Item -LiteralPath $SelfPath -Destination $swap -Force
+        Copy-Item -LiteralPath $prev -Destination $SelfPath -Force
+        Move-Item -LiteralPath $swap -Destination $prev -Force
+        try { Set-Content -LiteralPath (Join-Path $Root 'installe.txt') -Value $pv } catch {}
+        try { Set-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\YTMP3' -Name DisplayVersion -Value $pv -ErrorAction Stop } catch {}
+        Write-Log "Retour à la version précédente : v$AppVersion → v$pv"
+        $script:restartAfter = $true
+        return ''
+    } catch {
+        Remove-Item -LiteralPath $swap -Force -ErrorAction SilentlyContinue
+        return "Retour impossible : $($_.Exception.Message)"
+    }
+}
+
 # =====================================================================
 #  Télécommande sur téléphone : petit serveur sur le Wi-Fi de la maison (protégé par une clé secrète)
 # =====================================================================
@@ -5719,13 +5827,156 @@ function Read-PlaylistLog([string]$log) {
     return @{ title = $title; ids = @($ids); names = @($names) }
 }
 
+# =====================================================================
+#  Deezer : on lit seulement la liste des titres (API publique, sans compte), puis chaque titre est cherché sur YouTube
+# =====================================================================
+$DeezerApi = $(if ($env:YTMP3_DEEZER_API) { $env:YTMP3_DEEZER_API } else { 'https://api.deezer.com' })
+function Test-DeezerUrl([string]$u) { return $u -match '(deezer\.com/(\w{2}(-\w{2})?/)?(playlist|album)/\d+)|deezer\.page\.link/|link\.deezer\.com/|dzr\.page\.link/' }
+function Start-DeezerRead([string]$u) {
+    return Start-Job -ArgumentList $u, $DeezerApi -ScriptBlock {
+        param($u, $api)
+        try { [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 } catch {}
+        function Get-J([string]$x) {
+            $r = Invoke-WebRequest -UseBasicParsing -Uri $x -TimeoutSec 25
+            return ([Text.Encoding]::UTF8.GetString($r.RawContentStream.ToArray()) | ConvertFrom-Json)
+        }
+        try {
+            $m = [regex]::Match($u, 'deezer\.com/(?:\w{2}(?:-\w{2})?/)?(playlist|album)/(\d+)')
+            if (-not $m.Success) {
+                # Lien court de partage (link.deezer.com, deezer.page.link) : on suit la redirection
+                $r = Invoke-WebRequest -UseBasicParsing -Uri $u -MaximumRedirection 10 -TimeoutSec 25
+                $fin = ''
+                try { $fin = $r.BaseResponse.ResponseUri.AbsoluteUri } catch {}
+                if (-not $fin) { try { $fin = $r.BaseResponse.RequestMessage.RequestUri.AbsoluteUri } catch {} }
+                $m = [regex]::Match(($fin + ' ' + $r.Content), 'deezer\.com/(?:\w{2}(?:-\w{2})?/)?(playlist|album)/(\d+)')
+                if (-not $m.Success) { return @{ ok = $false; error = 'Ce lien Deezer ne mène pas à une playlist ou un album.' } }
+            }
+            $type = $m.Groups[1].Value; $id = $m.Groups[2].Value
+            $meta = Get-J "$api/$type/$id"
+            if ($meta.error) {
+                return @{ ok = $false; error = $(if ($type -eq 'playlist') { 'Playlist privée ou introuvable. Dans Deezer, rends-la publique (… > Rendre publique), puis recolle le lien.' } else { 'Album introuvable sur Deezer.' }) }
+            }
+            $cover0 = [string]$(if ($meta.cover_xl) { $meta.cover_xl } elseif ($meta.picture_xl) { $meta.picture_xl } else { '' })
+            $tracks = New-Object System.Collections.ArrayList
+            $next = "$api/$type/$id/tracks?limit=100&index=0"; $pages = 0
+            while ($next -and $pages -lt 20) {
+                $pg = Get-J $next; $pages++
+                foreach ($t in @($pg.data)) {
+                    if (-not $t -or -not $t.id) { continue }
+                    $alb = $(if ($t.album -and $t.album.title) { [string]$t.album.title } elseif ($type -eq 'album') { [string]$meta.title } else { '' })
+                    $cov = $(if ($t.album -and $t.album.cover_xl) { [string]$t.album.cover_xl } elseif ($type -eq 'album') { $cover0 } else { '' })
+                    [void]$tracks.Add(@{ id = [string]$t.id; title = [string]$t.title; artist = [string]$t.artist.name; album = $alb; secs = [int]$t.duration; cover = $cov })
+                }
+                $next = [string]$pg.next
+            }
+            if (-not $tracks.Count) { return @{ ok = $false; error = 'Cette playlist Deezer est vide.' } }
+            $artistName = ''; if ($type -eq 'album' -and $meta.artist) { $artistName = [string]$meta.artist.name }
+            return @{ ok = $true; type = $type; id = $id; title = $(if ($artistName) { "$artistName – $($meta.title)" } else { [string]$meta.title }); url = "https://www.deezer.com/$type/$id"; tracks = @($tracks) }
+        } catch {
+            return @{ ok = $false; error = 'Impossible de joindre Deezer (connexion Internet ?). Réessaie dans un moment.' }
+        }
+    }
+}
+function Receive-DeezerRead($job) {
+    $r = $null
+    try { $r = @(Receive-Job $job -ErrorAction SilentlyContinue) | Where-Object { $_ -is [hashtable] } | Select-Object -Last 1 } catch {}
+    Remove-Job $job -Force -ErrorAction SilentlyContinue
+    if (-not $r) { $r = @{ ok = $false; error = 'Lecture de la playlist Deezer impossible.' } }
+    return $r
+}
+# Titres Deezer → file d'attente (déjà téléchargés ou déjà dans la file : ignorés)
+function Add-DeezerTracks($tracks) {
+    $auto = $script:settings.quality -eq 'auto'
+    $quality = $(if ($auto) { 192 } else { [int]$script:settings.quality })
+    $have = @{}
+    foreach ($h in $history) { if ($h.dz) { $have[[string]$h.dz] = $true } }
+    foreach ($q in $queue) { if ($q.dz) { $have[[string]$q.dz.id] = $true } }
+    $n = 0
+    foreach ($t in @($tracks)) {
+        if (-not $t -or $have[[string]$t.id]) { continue }
+        $have[[string]$t.id] = $true; $n++
+        $sec = [int]$t.secs
+        [void]$queue.Add([PSCustomObject]@{
+            id = [guid]::NewGuid().ToString('N').Substring(0, 10); url = ''; quality = $quality
+            status = 'attente'; progress = 0; title = [string]$t.title; uploader = [string]$t.artist; duration = $(if ($sec) { '{0}:{1:00}' -f [math]::Floor($sec / 60), ($sec % 60) } else { '' }); vid = ''; file = ''; error = ''
+            attempt = 0; blocked = $false; auto = $auto; analysed = $false; phase = ''
+            srcAbrRaw = ''; srcCodecRaw = ''; srcAbr = 0; srcCodec = ''; normalized = $false
+            thumb = [string]$t.cover; seconds = $sec; rawArtist = ''; rawTrack = ''; cleanArtist = ''; cleanTitle = ''; cleaned = $false; trimmed = $false; chapters = $null
+            dz = [PSCustomObject]@{ id = [string]$t.id; title = [string]$t.title; artist = [string]$t.artist; album = [string]$t.album; secs = $sec; cover = [string]$t.cover }
+            resolveStep = 0; match = ''
+        })
+    }
+    Start-Next
+    return $n
+}
+# Choix de la bonne version sur YouTube : durée, artiste, mots du titre, et pas de live / remix / reprise non demandés
+function ConvertTo-Words([string]$t) { return @((($t.ToLower().Normalize([Text.NormalizationForm]::FormD) -replace '\p{Mn}', '') -replace '[^\p{L}\p{N}]+', ' ').Trim() -split ' ' | Where-Object { $_.Length -ge 2 }) }
+function Get-DeezerMatch($dz, [string]$log, [bool]$music) {
+    $best = $null
+    $want = ConvertTo-Words $dz.title
+    $art = (ConvertTo-Words $dz.artist) -join ' '
+    $bad = @('live', 'remix', 'cover', 'karaoke', 'instrumental', 'acoustic', 'acoustique', 'slowed', 'sped', 'reverb', 'nightcore', '8d', 'extended', 'hour', 'heure', 'reprise', 'tutorial', 'lesson')
+    foreach ($l in (Read-Shared $log)) {
+        if (-not $l.StartsWith('[R]')) { continue }
+        $p = $l.Substring(3) -split '\|', 4
+        if ($p.Count -lt 4 -or $p[0] -notmatch '^[\w-]{11}$') { continue }
+        $ct = ConvertTo-Words ($p[3]); $ca = (ConvertTo-Words $p[2]) -join ' '
+        $all = ' ' + (($ct -join ' ') + ' ' + $ca) + ' '
+        $sc = 0
+        $d = 0.0
+        if ([double]::TryParse($p[1], [Globalization.NumberStyles]::Float, $Inv, [ref]$d) -and $d -gt 0 -and $dz.secs -gt 0) {
+            $gap = [math]::Abs($d - $dz.secs)
+            $sc += $(if ($gap -le 30) { 40 - $gap * 1.3 } else { -30 })
+        } else { $sc += 12 }
+        if ($want.Count) { $sc += 35 * (@($want | Where-Object { $all.Contains(' ' + $_ + ' ') }).Count / $want.Count) }
+        if ($art -and ($all.Contains(' ' + $art + ' ') -or $ca.Contains($art))) { $sc += 25 }
+        foreach ($w in $bad) { if ($ct -contains $w -and $want -notcontains $w) { $sc -= 30 } }
+        if ($music) { $sc += 8 }
+        if (-not $best -or $sc -gt $best.score) { $best = @{ id = $p[0]; score = $sc; title = $p[3] } }
+    }
+    return $best
+}
+# Pochette de l'album Deezer à la place de l'image YouTube
+function Set-Mp3Cover([string]$mp3, [string]$coverUrl) {
+    if (-not $coverUrl -or -not (Test-Path -LiteralPath $mp3)) { return }
+    $jpg = Join-Path $Data 'pochette-deezer.jpg'; $tmp = $mp3 + '.pochette.mp3'
+    try {
+        $rq = [Net.HttpWebRequest]::Create($coverUrl); $rq.Timeout = 8000; $rq.ReadWriteTimeout = 8000
+        $rs = $rq.GetResponse(); $st = $rs.GetResponseStream(); $fs = [IO.File]::Create($jpg)
+        try { $st.CopyTo($fs) } finally { $fs.Close(); $rs.Close() }
+        & $Ffmpeg -nostdin -v error -y -i $mp3 -i $jpg -map 0:a -map 1:0 -c copy -id3v2_version 3 -metadata:s:v 'title=Album cover' -metadata:s:v 'comment=Cover (front)' -disposition:v attached_pic $tmp 2>$null
+        if ($LASTEXITCODE -eq 0 -and (Test-Path -LiteralPath $tmp) -and (Get-Item -LiteralPath $tmp).Length -gt 10000) { Move-Item -LiteralPath $tmp -Destination $mp3 -Force }
+    } catch { Write-LogOnce 'pochette Deezer' $_ }
+    Remove-Item -LiteralPath $tmp, $jpg -Force -ErrorAction SilentlyContinue
+}
+
 function Start-PlInfo([string]$u) {
-    if ($script:plProc -and -not $script:plProc.proc.HasExited) { try { $script:plProc.proc.Kill() } catch {} }
+    if ($script:plProc) {
+        if ($script:plProc.dz) { Stop-Job $script:plProc.job -ErrorAction SilentlyContinue; Remove-Job $script:plProc.job -Force -ErrorAction SilentlyContinue }
+        elseif (-not $script:plProc.proc.HasExited) { try { $script:plProc.proc.Kill() } catch {} }
+    }
+    if (Test-DeezerUrl $u) {
+        $script:plProc = @{ dz = $true; job = (Start-DeezerRead $u) }
+        $script:pl = @{ status = 'lecture'; url = $u; listId = ''; radio = $false; single = $false; dz = $true }
+        return
+    }
     $script:plProc = Start-PlaylistRead $u 'info'
     $script:pl = @{ status = 'lecture'; url = $u; listId = $script:plProc.lid; radio = [bool]$script:plProc.radio; single = [bool]($u -match '[?&]v=[\w-]{11}') }
 }
 function Update-PlInfo {
-    if (-not $script:plProc -or -not $script:plProc.proc.HasExited) { return }
+    if (-not $script:plProc) { return }
+    if ($script:plProc.dz) {
+        if ($script:plProc.job.State -eq 'Running' -or $script:plProc.job.State -eq 'NotStarted') { return }
+        $r = Receive-DeezerRead $script:plProc.job; $script:plProc = $null
+        if (-not $r.ok) { $script:pl.status = 'erreur'; $script:pl.error = $r.error; return }
+        $script:pl.title = $r.title; $script:pl.tracks = @($r.tracks); $script:pl.count = @($r.tracks).Count
+        $script:pl.sample = @($r.tracks | Select-Object -First 5 | ForEach-Object { "$($_.artist) – $($_.title)" })
+        $script:pl.listId = "dz:$($r.type):$($r.id)"; $script:pl.dzUrl = $r.url; $script:pl.dzType = $r.type
+        $script:pl.followed = [bool](@($script:follows | Where-Object { $_.listId -eq $script:pl.listId }).Count)
+        $script:pl.status = 'ok'
+        return
+    }
+    if (-not $script:plProc.proc.HasExited) { return }
     $r = Read-PlaylistLog $script:plProc.log
     $script:pl.title = $(if ($r.title) { $r.title } elseif ($script:pl.radio) { 'Mix YouTube' } else { 'Playlist' })
     $script:pl.ids = $r.ids; $script:pl.count = $r.ids.Count
@@ -5743,6 +5994,23 @@ function Start-FollowCheck { foreach ($f in $script:follows) { if (-not $script:
 function Update-Follows {
     if (-not $script:follows.Count) { return }
     if (((Get-Date) - $script:lastFollowCheck).TotalHours -ge 6) { Start-FollowCheck }
+    if ($script:followRun -and $script:followRun.dz) {
+        if ($script:followRun.job.State -eq 'Running' -or $script:followRun.job.State -eq 'NotStarted') { return }
+        $r = Receive-DeezerRead $script:followRun.job
+        $f = @($script:follows | Where-Object { $_.listId -eq $script:followRun.lid })[0]
+        if ($f -and $r.ok) {
+            $seen = @($f.seen | ForEach-Object { [string]$_ })
+            $new = @($r.tracks | Where-Object { $seen -notcontains [string]$_.id })
+            if ($new.Count) {
+                $n = Add-DeezerTracks $new
+                $f.seen = @($seen + @($new | ForEach-Object { [string]$_.id }))
+                if ($n) { Add-News ("$n nouveau" + $(if ($n -gt 1) { 'x titres' } else { ' titre' }) + " de « $($f.title) » (Deezer) ajouté" + $(if ($n -gt 1) { 's' } else { '' }) + ' à la file') }
+            }
+            $f.last = (Get-Date).ToString('dd/MM HH:mm')
+            Save-Follows
+        }
+        $script:followRun = $null
+    }
     if ($script:followRun) {
         if (-not $script:followRun.proc.HasExited) { return }
         $f = @($script:follows | Where-Object { $_.listId -eq $script:followRun.lid })[0]
@@ -5764,7 +6032,8 @@ function Update-Follows {
     if ($script:followQueue.Count -and (Get-SetupState) -eq 'pret') {
         $lid = $script:followQueue[0]; $script:followQueue.RemoveAt(0)
         $f = @($script:follows | Where-Object { $_.listId -eq $lid })[0]
-        if ($f) { $script:followRun = Start-PlaylistRead $f.url ('suivi-' + $lid) }
+        if ($f -and $f.dz) { $script:followRun = @{ dz = $true; lid = $lid; job = (Start-DeezerRead $f.url) } }
+        elseif ($f) { $script:followRun = Start-PlaylistRead $f.url ('suivi-' + $lid) }
     }
 }
 
@@ -6443,6 +6712,7 @@ function Get-State {
             title = $_.title; uploader = $_.uploader; duration = $_.duration; vid = $_.vid; thumb = $_.thumb; error = $_.error
             attempt = $_.attempt; tries = $Clients.Count; blocked = $_.blocked
             auto = $_.auto; analysed = $_.analysed; srcAbr = $_.srcAbr; srcCodec = $_.srcCodec
+            dz = $(if ($_.dz) { @{ artist = $_.dz.artist; title = $_.dz.title } } else { $null })
         }
     })
     $setup = Get-SetupState
@@ -6454,10 +6724,10 @@ function Get-State {
         version = (Get-Version); appVersion = $AppVersion; installed = $Installed
         update = @{
             state = $script:upd.state; latest = $script:upd.latest; error = $script:upd.error; canApply = $CanSelfUpdate
-            notes = @($script:upd.notes); busy = (Test-Busy); planned = $script:updateWhenIdle
+            notes = @($script:upd.notes); busy = (Test-Busy); planned = $script:updateWhenIdle; prev = (Get-PrevVersion)
         }
-        playlist = @{ status = $script:pl.status; title = $script:pl.title; count = $script:pl.count; single = $script:pl.single; radio = $script:pl.radio; followed = $script:pl.followed; sample = @($script:pl.sample); listId = $script:pl.listId }
-        follows = @($script:follows | ForEach-Object { @{ listId = $_.listId; title = $_.title; count = @($_.seen).Count; last = $_.last } })
+        playlist = @{ status = $script:pl.status; title = $script:pl.title; count = $script:pl.count; single = $script:pl.single; radio = $script:pl.radio; followed = $script:pl.followed; sample = @($script:pl.sample); listId = $script:pl.listId; dz = [bool]$script:pl.dz; error = [string]$script:pl.error; dzType = [string]$script:pl.dzType }
+        follows = @($script:follows | ForEach-Object { @{ listId = $_.listId; title = $_.title; count = @($_.seen).Count; last = $_.last; dz = [bool]$_.dz } })
         followBusy = [bool]($script:followRun -or $script:followQueue.Count)
         news = @($script:news)
         export = $script:exp
@@ -6545,9 +6815,22 @@ function Invoke-Request($ctx) {
             }
         }
         '/api/dismiss' { $it = Find-Queue $id; if ($it) { $queue.Remove($it) } }
+        '/api/dzpick' {
+            # Version choisie à la main pour un titre Deezer : on garde ses infos Deezer
+            $it = Find-Queue ([string]$body.id); $u = [string]$body.url
+            if ($it -and $it.dz -and $it.status -eq 'erreur' -and $u -match '^https?://') {
+                $it.url = $u; $it.vid = $(if ($u -match '[?&]v=([\w-]{11})') { $Matches[1] } else { '' }); $it.match = 'choix manuel'
+                $it.status = 'attente'; $it.error = ''; $it.progress = 0; $it.attempt = 0; $it.blocked = $false; $it.analysed = $false
+                Start-Next
+            }
+        }
         '/api/retry'   {
             $it = Find-Queue $id
-            if ($it) { $it.status = 'attente'; $it.error = ''; $it.progress = 0; $it.attempt = 0; $it.blocked = $false; $it.analysed = $false; $it.cleanTitle = ''; $it.cleanArtist = ''; $it.title = ''; Start-Next }
+            if ($it) {
+                $it.status = 'attente'; $it.error = ''; $it.progress = 0; $it.attempt = 0; $it.blocked = $false; $it.analysed = $false; $it.cleanTitle = ''; $it.cleanArtist = ''; $it.title = ''
+                if ($it.dz) { $it.url = ''; $it.resolveStep = 0; $it.vid = ''; $it.title = $it.dz.title; $it.uploader = $it.dz.artist }
+                Start-Next
+            }
         }
         '/api/play'    {
             $h = Find-Hist $id
@@ -6584,6 +6867,11 @@ function Invoke-Request($ctx) {
                 Send-Json $ctx @{ ok = $true; planned = $true }; return
             }
             $err = Invoke-SelfUpdate
+            if ($err) { Send-Json $ctx @{ error = $err }; return }
+            Send-Json $ctx @{ ok = $true; restarting = $true }; return
+        }
+        '/api/rollback' {
+            $err = Invoke-Rollback
             if ($err) { Send-Json $ctx @{ error = $err }; return }
             Send-Json $ctx @{ ok = $true; restarting = $true }; return
         }
@@ -6637,8 +6925,25 @@ function Invoke-Request($ctx) {
         }
         '/api/pickfolder' { Start-Pick 'out' 'Choisis le dossier où enregistrer les MP3' (Get-Out) }
         '/api/plinfo' { Start-PlInfo ([string]$body.url) }
-        '/api/plclose' { if ($script:plProc) { try { $script:plProc.proc.Kill() } catch {}; $script:plProc = $null }; $script:pl = @{ status = 'vide' } }
+        '/api/plclose' {
+            if ($script:plProc) {
+                if ($script:plProc.dz) { Stop-Job $script:plProc.job -ErrorAction SilentlyContinue; Remove-Job $script:plProc.job -Force -ErrorAction SilentlyContinue }
+                else { try { $script:plProc.proc.Kill() } catch {} }
+                $script:plProc = $null
+            }
+            $script:pl = @{ status = 'vide' }
+        }
         '/api/addplaylist' {
+            if ($script:pl.status -eq 'ok' -and $script:pl.dz) {
+                $tr = @($script:pl.tracks); $n = 0
+                if ($body.all) { $n = Add-DeezerTracks $tr }
+                if ($body.follow -and -not $script:pl.followed) {
+                    [void]$script:follows.Add([PSCustomObject]@{ listId = $script:pl.listId; url = $script:pl.dzUrl; title = $script:pl.title; seen = @($tr | ForEach-Object { [string]$_.id }); last = (Get-Date).ToString('dd/MM HH:mm'); dz = $true })
+                    Save-Follows
+                }
+                $script:pl = @{ status = 'vide' }
+                Send-Json $ctx @{ ok = $true; added = $n }; return
+            }
             if ($script:pl.status -eq 'ok') {
                 $ids = @($script:pl.ids)
                 if ($body.all) { Add-Urls @($ids | ForEach-Object { "https://www.youtube.com/watch?v=$_" }) }
