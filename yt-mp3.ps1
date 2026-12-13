@@ -4,7 +4,7 @@
 # =====================================================================
 
 $ErrorActionPreference = 'Stop'
-$AppVersion = '4.5.2'   # à incrémenter à chaque évolution (voir CHANGELOG dans l'interface)
+$AppVersion = '4.6.0'   # à incrémenter à chaque évolution (voir CHANGELOG dans l'interface)
 # Dossier de l'application : celui du script (version installée) ou celui du .bat (version portable)
 $Root = $PSScriptRoot
 if ($env:YTMP3_DIR) { $Root = $env:YTMP3_DIR.TrimEnd('\', '/') }
@@ -810,6 +810,11 @@ kbd{font-size:11px;background:rgba(255,255,255,.06);border:1px solid rgba(255,25
 .cpmix .acts{display:flex;gap:8px;flex-wrap:wrap}
 .cpmix button{min-height:38px;padding:0 13px;border-radius:10px;border:1px solid rgba(255,255,255,.16);font-size:13px}
 .tag.nrg{color:var(--warn)}
+.setprep{margin:0 0 10px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:rgba(255,255,255,.03)}
+.setprep .pt{font-weight:600;font-size:13px}.setprep small{display:block;color:var(--muted);font-size:11.5px;margin-top:6px}
+.setprep .pb{height:6px;border-radius:3px;background:rgba(255,255,255,.08);margin:9px 0 8px;overflow:hidden}.setprep .pb i{display:block;height:100%;width:0;background:var(--a1);transition:width .3s}
+.setprep .pa{display:flex;gap:14px}.setprep .pa .lnk{font-size:12.5px}
+#autodj.prep{opacity:.75}
 .askov{z-index:40}.askov .box{animation:askin .16s ease-out}
 @keyframes askin{from{transform:translateY(8px) scale(.98);opacity:0}to{transform:none;opacity:1}}
 #askbox .dlg-ic.warn{background:linear-gradient(135deg,#ff6b6b,#e5484d);box-shadow:0 8px 24px #e5484d40}
@@ -960,7 +965,9 @@ kbd{font-size:11px;background:rgba(255,255,255,.06);border:1px solid rgba(255,25
           <button class="lnk" id="setclear">Vider</button></div>
         <div class="cpmix" id="cpmix"></div>
         <div class="autorow"><button class="btn-ghost recb autodjb" id="autodj" title="Auto-DJ : enchaîne tout seul la liste de soirée (puis des morceaux compatibles)"></button>
-          <button class="btn-ghost recb" id="autodir" title="Choisis un dossier de ton PC (une playlist, une soirée…) : ses morceaux deviennent la liste de soirée et l'Auto-DJ les enchaîne"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span>Dossier…</span></button></div>
+ <button class="btn-ghost recb" id="autodir" title="Choisis un dossier de ton PC (une playlist, une soirée…) : ses morceaux deviennent la liste de soirée et l'Auto-DJ les enchaîne"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span>Dossier…</span></button></div>
+        <div class="setprep" id="setprep" hidden><div class="pt"></div><div class="pb"><i></i></div><div class="pa"><button class="lnk" id="prepskip">Lancer sans attendre</button><button class="lnk" id="prepcancel">Annuler</button></div>
+          <small>Une fois analysés, les morceaux se chargent instantanément et la lecture reste fluide.</small></div>
         <div class="setnow" id="setnow"></div>
         <div class="list setlist" id="setlist"></div>
       </section>
@@ -1452,6 +1459,7 @@ document.addEventListener('drop', e => { e.preventDefault(); add(e.dataTransfer.
 
 /* --- Journal des versions : ajouter une entrée en tête à chaque évolution --- */
 const CHANGELOG = [
+  ['4.6', '13/12/2026', ['Préparation de la soirée : avant de démarrer l’Auto-DJ (ou un dossier), les morceaux pas encore analysés le sont d’abord, avec une barre de progression et un bouton « Lancer sans attendre »', 'Formes d’onde gardées sur le PC : un morceau déjà analysé arrive sur la platine instantanément, sans relire le fichier, même pendant que l’autre joue', 'La copie pour le scratch se prépare seulement quand rien ne joue ou quand tu touches le disque : plus aucun travail lourd pendant la lecture']],
   ['4.5.2', '13/12/2026', ['Mix plus fluide sur les PC modestes : chaque morceau chargé n’est plus téléchargé et décodé qu’une fois (au lieu de deux), et les calculs (forme d’onde, tempo, tonalité) se font en arrière-plan sans bloquer la fenêtre', 'Correction : l’analyse de fond de la bibliothèque se met en pause pendant que les platines jouent et pendant l’Auto-DJ (elle continuait avant, et faisait ramer la lecture)']],
   ['4.5.1', '13/12/2026', ['Correction : les morceaux trouvés dans un dossier gardent l’ordre des fichiers (01, 02, 03…) au lieu d’arriver à l’envers', 'Liste de soirée : bouton « Trier » avec 4 choix : dans l’ordre des fichiers (01, 02, 03…), aléatoire, alphabétique ou par tempo', 'Les questions de confirmation (supprimer, vider une liste, dossier pour l’Auto-DJ…) s’affichent dans une fenêtre aux couleurs de l’appli au lieu de la fenêtre blanche du navigateur ; pour un dossier : « Remplacer la liste », « Ajouter à la suite » ou « Annuler »', '« Dossier MP3 », « Afficher dans le dossier » et les autres boutons qui ouvrent l’explorateur : la fenêtre s’ouvre maintenant au premier plan, devant YT MP3']],
   ['4.5', '13/12/2026', ['Auto-DJ sur un dossier : bouton « Dossier… » à côté de l’Auto-DJ, tu choisis un dossier de ton PC (playlist, soirée…), ses morceaux forment la liste de soirée dans l’ordre des fichiers et l’Auto-DJ démarre', 'Les morceaux d’un dossier choisi ainsi se retirent de la bibliothèque sans jamais supprimer tes fichiers']],
@@ -2375,6 +2383,8 @@ function djWorkBody(m){
   const x = m.L;
   if (m.R) for (let i = 0; i < x.length; i++) x[i] = (x[i] + m.R[i]) / 2;
   let a = x, sr = m.sr;
+  const nd0 = m.need || {};
+  if (!m.peaks && !nd0.rhythm && !nd0.key && !nd0.energy) return { mono: x };
   if (sr >= 20000) { const n = x.length >> 1; a = new Float32Array(n); for (let i = 0; i < n; i++) a[i] = (x[2 * i] + x[2 * i + 1]) / 2; sr = sr / 2; }   // 11 kHz pour l'analyse
   const out = { mono: x }, nd = m.need || {};
   if (m.peaks) { out.peaks = djPeaks(a, 1200); out.zp = djZoomPeaks(a, sr); }
@@ -2402,10 +2412,53 @@ function djWork(m){
     } catch { if (w) w.terminate(); res(djWorkBody(m)); }
   });
 }
+/* Formes d'onde gardées sur le PC (IndexedDB, ~60 Ko par morceau) : un morceau déjà analysé se charge sans relire le fichier */
+let waveDbP = null;
+function waveDb(){
+  return waveDbP || (waveDbP = new Promise((res, rej) => {
+    const r = indexedDB.open('ytmp3', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('wave');
+    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+  }));
+}
+async function waveGet(k){
+  try { const db = await waveDb(); return await new Promise(res => { const q = db.transaction('wave').objectStore('wave').get(k); q.onsuccess = () => res(q.result || null); q.onerror = () => res(null); }); }
+  catch { return null; }
+}
+async function wavePut(k, v){ try { const db = await waveDb(); db.transaction('wave', 'readwrite').objectStore('wave').put(v, k); } catch {} }
+const waveQ8 = a => { const o = new Uint8Array(a.length); for (let i = 0; i < a.length; i++) o[i] = Math.round(Math.max(0, Math.min(1, a[i])) * 255); return o; };
+const waveF32 = a => { const o = new Float32Array(a.length); for (let i = 0; i < a.length; i++) o[i] = a[i] / 255; return o; };
+const wavePack = (peaks, zp) => ({ p: waveQ8(peaks), a: waveQ8(zp.all), l: waveQ8(zp.low), fps: zp.fps });
+const waveUnpack = w => ({ peaks: waveF32(w.p), zp: { all: waveF32(w.a), low: waveF32(w.l), fps: w.fps } });
+// Rien ne joue (ni platines, ni lecteur, ni Auto-DJ) : bon moment pour les travaux lourds
+const djIdle = () => !DJ.auto && !DJ.prep && DJ.d.every(x => !x.id || x.el.paused) && decks.every(a => a.paused);
+// Copie mono 22 kHz pour le scratch : préparée seulement quand rien ne joue, ou quand on touche le disque
+async function djScratchLoad(d){
+  const id = d.id, stem = d.stem, k = id + '|' + stem;
+  if (!id || d.scrBuf || d.scrLoading === k) return;
+  d.scrLoading = k;
+  try {
+    const raw = await djFetchAll(url(id, stem)); if (!raw || d.id !== id || d.stem !== stem) return;
+    const ab = await new OfflineAudioContext(1, 1, 22050).decodeAudioData(raw); if (d.id !== id || d.stem !== stem) return;
+    const L = new Float32Array(ab.getChannelData(0)), R = ab.numberOfChannels > 1 ? new Float32Array(ab.getChannelData(1)) : null;
+    const o = await djWork({ L, R, sr: ab.sampleRate });
+    if (d.id !== id || d.stem !== stem) return;
+    d.scrBuf = { data: o.mono, sr: ab.sampleRate };
+    if (d.scrNode) d.scrNode.port.postMessage({ buf: o.mono, sr: ab.sampleRate });
+  } catch {} finally { if (d.scrLoading === k) d.scrLoading = null; }
+}
+setInterval(() => { if (djIdle()) { const d = DJ.d.find(x => x.id && !x.scrBuf && !x.scrLoading); if (d) djScratchLoad(d); } }, 2000);
 async function djPrepare(d){
   const id = d.id, stem = d.stem; d.scrBuf = null;
   const same = () => d.id === id && d.stem === stem;
   try {
+    // Déjà analysé : forme d'onde lue dans le cache, aucun téléchargement ni décodage
+    const inf0 = djInfo(id) || {};
+    if (!(stem === 'orig' && (!d.bpm || !d.key || !inf0.e))) {
+      const w = await waveGet(id + '|' + stem);
+      if (!same()) return;
+      if (w) { const u = waveUnpack(w); d.peaks = u.peaks; d.zp = u.zp; djMeta(d); djMeta(DJ.d[1 - d.i]); djRenderLib(true); djRenderSet(); return; }
+    }
     const raw = await djFetchAll(url(id, stem));
     if (!same()) return;
     if (!raw) { d.peaks = 'x'; return; }   // fichier trop long (mixtape) : lecture sans forme d'onde
@@ -2420,10 +2473,12 @@ async function djPrepare(d){
     d.scrBuf = { data: o.mono, sr: ab.sampleRate };
     if (d.scrNode) d.scrNode.port.postMessage({ buf: o.mono, sr: ab.sampleRate });
     d.peaks = o.peaks; d.zp = o.zp;
-    if (ana) {
+    wavePut(id + '|' + stem, wavePack(o.peaks, o.zp));
+    if (ana || stem === 'orig') {
       const ni = Object.assign({}, djInfo(id) || {});
       if (o.r) Object.assign(ni, o.r); if (o.key) ni.key = o.key; if (o.en) ni.e = o.en;
-      ni.v = 3; djInfoSave(id, ni);
+      if (stem === 'orig') ni.v = 4;   // v4 : tempo, tonalité, énergie ET forme d'onde en cache
+      djInfoSave(id, ni);
       d.bpm = ni.bpm || null; d.b0 = ni.b0 || 0; d.key = ni.key || null;
     }
     djMeta(d); djMeta(DJ.d[1 - d.i]); djRenderLib(true); djRenderSet();
@@ -2960,6 +3015,7 @@ function djRecToggle(){
     rec.setPointerCapture(e.pointerId);
     djCtx();
     const scr = !!(d.scrNode && d.scrBuf);
+    if (!d.scrBuf) djScratchLoad(d);
     d.jog = { a: ang(e), play: !el.paused, start: el.currentTime, turn: 0, scr };
     d.loop = null;
     if (!el.paused) el.pause();
@@ -3184,11 +3240,38 @@ DJ.auto = false;
 function autoBtn(){
   const b = $('#autodj'); if (!b) return;
   // Icône « lecture en boucle » (l'ancienne ressemblait à un chargement bloqué) ; elle s'anime seulement quand l'Auto-DJ tourne
-  b.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 2l4 4-4 4"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/><path d="M10.5 9.5v5l4-2.5z" fill="currentColor" stroke-width="1.2"/></svg><span>Auto-DJ${DJ.auto ? ' activé' : ''}</span>`;
+  b.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 2l4 4-4 4"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/><path d="M10.5 9.5v5l4-2.5z" fill="currentColor" stroke-width="1.2"/></svg><span>${DJ.prep ? 'Préparation…' : 'Auto-DJ' + (DJ.auto ? ' activé' : '')}</span>`;
+  b.classList.toggle('prep', !!DJ.prep);
   b.title = DJ.auto ? 'Auto-DJ en marche : clique pour reprendre la main' : 'Lance l’Auto-DJ : la soirée s’enchaîne toute seule';
   b.classList.toggle('on', DJ.auto);
 }
-function autoToggle(){
+/* Préparation de la soirée : avant de lancer l'Auto-DJ, on analyse les morceaux de la liste qui ne le sont pas encore
+   (quand ils arrivent sur une platine pendant la soirée, il n'y a alors plus rien de lourd à faire) */
+async function djPrepareSet(ids){
+  const todo = ids.map(byId).filter(djNeedsAna).map(x => x.id);
+  if (!todo.length) return true;
+  DJ.prep = { n: 0, total: todo.length, skip: false, cancel: false }; djPrepUi(); autoBtn();
+  while (anaBusy) await new Promise(r => setTimeout(r, 150));   // une analyse de fond en cours : on la laisse finir
+  anaBusy = true;
+  for (const id of todo) {
+    if (DJ.prep.skip || DJ.prep.cancel) break;
+    await djAnalyseOne(id);
+    DJ.prep.n++; djPrepUi(); djRenderLib(true); djRenderSet();
+  }
+  anaBusy = false;
+  const go = !DJ.prep.cancel; DJ.prep = null; djPrepUi(); autoBtn();
+  return go;
+}
+function djPrepUi(){
+  const b = $('#setprep'); if (!b) return;
+  const p = DJ.prep; b.hidden = !p; if (!p) return;
+  b.querySelector('.pt').textContent = `Préparation de la soirée : ${p.n}/${p.total} morceau${p.total > 1 ? 'x' : ''} analysé${p.total > 1 ? 's' : ''}`;
+  b.querySelector('.pb i').style.width = (p.total ? p.n / p.total * 100 : 0) + '%';
+}
+async function autoToggle(){
+  if (DJ.prep) return;
+  // Lancement alors que rien ne joue : on prépare d'abord la liste (tempo, tonalité, forme d'onde)
+  if (!DJ.auto && SET.ids.length && DJ.d.every(x => !x.id || x.el.paused)) { if (!(await djPrepareSet(SET.ids))) { toast('Auto-DJ annulé'); return; } }
   DJ.auto = !DJ.auto; autoBtn();
   if (DJ.auto) { djCtx(); djPauseMain(); toast('Auto-DJ activé : la soirée s’enchaîne toute seule'); autoTick(); }
   else toast('Auto-DJ désactivé : tu reprends la main');
@@ -3304,6 +3387,8 @@ $('#setsort').onclick = async () => {
 $('#setclear').onclick = async () => { if (!SET.ids.length || !(await askYes('Vider la liste de soirée ?', 'Les morceaux restent dans ta bibliothèque.', 'Vider la liste', true))) return; SET.ids = []; SET.played.clear(); setSave(); djRenderSet(); djRenderLib(true); };
 $('#autodj').onclick = autoToggle;
 $('#setall').onclick = setAddAll;
+$('#prepskip').onclick = () => { if (DJ.prep) DJ.prep.skip = true; };
+$('#prepcancel').onclick = () => { if (DJ.prep) DJ.prep.cancel = true; };
 // Auto-DJ sur un dossier : choisir le dossier → ses morceaux forment la liste de soirée → l'Auto-DJ démarre
 $('#autodir').onclick = async () => {
   const b = $('#autodir'); if (b.disabled) return;
@@ -3328,8 +3413,8 @@ $('#autodir').onclick = async () => {
       if (v === 'add') ids = SET.ids.concat(ids.filter(x => !SET.ids.includes(x)));
     }
     SET.ids = ids; SET.played = new Set(); setSave(); djRenderSet(); djRenderLib(true);
-    if (!DJ.auto) autoToggle();
-    toast(`Auto-DJ lancé sur « ${f.name} » : ${f.ids.length} morceau${f.ids.length > 1 ? 'x' : ''}`, 'ok');
+    if (!DJ.auto) await autoToggle();
+    if (DJ.auto) toast(`Auto-DJ lancé sur « ${f.name} » : ${f.ids.length} morceau${f.ids.length > 1 ? 'x' : ''}`, 'ok');
   } catch (e) { toast(e.message, 'err'); }
   finally { b.disabled = false; }
 };
@@ -3416,24 +3501,27 @@ tlBtn();
 
 /* ---------- Analyse de fond : tempo et tonalité de toute la bibliothèque (onglet Mix ouvert) ---------- */
 let anaBusy = false;
+async function djAnalyseOne(id){
+  try {
+    const r = await djDecode(url(id, 'orig'));
+    if (!r) { const sk = LSJ.get('anaskip', {}); sk[id] = 1; LSJ.set('anaskip', sk); return; }   // fichier trop long : ignoré
+    const inf = Object.assign({}, djInfo(id) || {});
+    const o = await djWork({ L: new Float32Array(r.mono), R: null, sr: r.sr, need: { rhythm: !inf.bpm, key: !inf.key, energy: !inf.e }, bpm0: inf.bpm || 0, peaks: true });
+    await wavePut(id + '|orig', wavePack(o.peaks, o.zp));
+    const ni = Object.assign({}, djInfo(id) || {});
+    if (o.r) Object.assign(ni, o.r); if (o.key) ni.key = o.key; if (o.en) ni.e = o.en;
+    ni.v = 4; djInfoSave(id, ni);
+  } catch { const sk = LSJ.get('anaskip', {}); sk[id] = 1; LSJ.set('anaskip', sk); }
+}
+const djNeedsAna = x => x && x.exists && x.uploader !== 'Mix YT MP3' && x.uploader !== 'Mixtape YT MP3' && !LSJ.get('anaskip', {})[x.id] && !((djInfo(x.id) || {}).v >= 4);
 async function djAnalyseLibrary(){
   // Sur tous les écrans, mais jamais pendant une lecture : ni le lecteur, ni les platines du Mix, ni l'Auto-DJ
-  if (anaBusy || !state || decks.some(a => !a.paused) || DJ.auto || DJ.d.some(d => d.id && !d.el.paused)) { if (DJ.auto || DJ.d.some(d => d.id && !d.el.paused)) $('#anacount').textContent = ''; return; }
-  const todo = (state.history || []).filter(x => x.exists && x.uploader !== 'Mix YT MP3' && x.uploader !== 'Mixtape YT MP3' && !LSJ.get('anaskip', {})[x.id] && !((djInfo(x.id) || {}).v >= 3));
+  if (anaBusy || !state || DJ.prep || !djIdle()) { if (!djIdle() && !DJ.prep) $('#anacount').textContent = ''; return; }
+  const todo = (state.history || []).filter(djNeedsAna);
   $('#anacount').textContent = todo.length ? `analyse du tempo, de la tonalité et de l’énergie… (${todo.length} restant${todo.length > 1 ? 's' : ''})` : '';
   if (!todo.length) return;
   anaBusy = true;
-  const x = todo[0];
-  try {
-    const r = await djDecode(url(x.id, 'orig'));
-    if (r) {
-      const inf = Object.assign({}, djInfo(x.id) || {});
-      const o = await djWork({ L: new Float32Array(r.mono), R: null, sr: r.sr, need: { rhythm: !inf.bpm, key: !inf.key, energy: !inf.e }, bpm0: inf.bpm || 0 });
-      if (o.r) Object.assign(inf, o.r); if (o.key) inf.key = o.key; if (o.en) inf.e = o.en;
-      inf.v = 3; djInfoSave(x.id, inf);
-    }
-    else { const sk = LSJ.get('anaskip', {}); sk[x.id] = 1; LSJ.set('anaskip', sk); }   // fichier trop long : ignoré
-  } catch { const sk = LSJ.get('anaskip', {}); sk[x.id] = 1; LSJ.set('anaskip', sk); }
+  await djAnalyseOne(todo[0].id);
   anaBusy = false;
   djRenderLib(true); djRenderSet(); DJ.d.forEach(djMeta);
 }
