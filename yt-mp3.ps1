@@ -4,7 +4,7 @@
 # =====================================================================
 
 $ErrorActionPreference = 'Stop'
-$AppVersion = '4.4.0'   # à incrémenter à chaque évolution (voir CHANGELOG dans l'interface)
+$AppVersion = '4.5.0'   # à incrémenter à chaque évolution (voir CHANGELOG dans l'interface)
 # Dossier de l'application : celui du script (version installée) ou celui du .bat (version portable)
 $Root = $PSScriptRoot
 if ($env:YTMP3_DIR) { $Root = $env:YTMP3_DIR.TrimEnd('\', '/') }
@@ -668,6 +668,7 @@ kbd{font:600 11.5px "Segoe UI",system-ui;background:var(--panel2);border:1px sol
 .ab.plus.on{background:#22c55e;color:#0b0c10}
 #autodj.on{background:#22c55e;color:#0b0c10;border-color:transparent}
 .autodjb{width:100%;justify-content:center;margin-bottom:10px;padding:11px;font-weight:600}
+.autorow{display:flex;gap:8px;margin-bottom:10px}.autorow .autodjb{margin-bottom:0;flex:1;width:auto}#autodir{flex:none;padding:11px 14px;font-weight:600}
 #autodj svg{width:16px;height:16px}
 .tag.key{color:#e2e8f0}
 @media (max-width:980px){.djbottom{grid-template-columns:1fr}.setpanel{position:static}}
@@ -945,7 +946,8 @@ kbd{font-size:11px;background:rgba(255,255,255,.06);border:1px solid rgba(255,25
           <button class="lnk" id="setsort" title="Trie par tempo croissant pour faire monter l'énergie">Trier par BPM</button>
           <button class="lnk" id="setclear">Vider</button></div>
         <div class="cpmix" id="cpmix"></div>
-        <button class="btn-ghost recb autodjb" id="autodj" title="Auto-DJ : enchaîne tout seul la liste de soirée (puis des morceaux compatibles)"></button>
+        <div class="autorow"><button class="btn-ghost recb autodjb" id="autodj" title="Auto-DJ : enchaîne tout seul la liste de soirée (puis des morceaux compatibles)"></button>
+          <button class="btn-ghost recb" id="autodir" title="Choisis un dossier de ton PC (une playlist, une soirée…) : ses morceaux deviennent la liste de soirée et l'Auto-DJ les enchaîne"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span>Dossier…</span></button></div>
         <div class="setnow" id="setnow"></div>
         <div class="list setlist" id="setlist"></div>
       </section>
@@ -1414,6 +1416,7 @@ document.addEventListener('drop', e => { e.preventDefault(); add(e.dataTransfer.
 
 /* --- Journal des versions : ajouter une entrée en tête à chaque évolution --- */
 const CHANGELOG = [
+  ['4.5', '13/12/2026', ['Auto-DJ sur un dossier : bouton « Dossier… » à côté de l’Auto-DJ, tu choisis un dossier de ton PC (playlist, soirée…), ses morceaux forment la liste de soirée dans l’ordre des fichiers et l’Auto-DJ démarre', 'Les morceaux d’un dossier choisi ainsi se retirent de la bibliothèque sans jamais supprimer tes fichiers']],
   ['4.4', '13/12/2026', ['Bibliothèque : les morceaux que tu poses toi-même dans le dossier MP3 (et ses sous-dossiers) apparaissent tout seuls, avec leur titre, leur artiste et leur pochette, prêts pour le Mix et l’Auto-DJ', 'Le dossier est revérifié au démarrage, quand tu reviens sur la fenêtre et toutes les 90 secondes ; un fichier supprimé du dossier disparaît aussi de la liste', 'Mix : bouton « Tout ajouter à la liste » pour mettre toute la bibliothèque (ou ta recherche) dans la liste de soirée d’un coup', 'Bouton Auto-DJ : nouvelle icône « lecture en boucle » (l’ancienne ressemblait à un chargement bloqué), animée seulement quand l’Auto-DJ tourne']],
   ['4.3.1', '02/12/2026', ['Nouveau logo (lecture + téléchargement + étincelle IA), affiché dans la barre des tâches, la barre de titre, le raccourci du bureau et sur la télécommande du téléphone']],
   ['4.3', '02/12/2026', ['Playlists et albums Deezer : colle le lien, chaque titre est retrouvé sur YouTube (version album en priorité) et enregistré avec le nom, l’album et la pochette de Deezer', 'Suivi des playlists Deezer : les titres que tu y ajoutes se téléchargent tout seuls', 'Titre Deezer introuvable : la loupe te laisse choisir toi-même la bonne version', 'Paramètres > Mises à jour : bouton « Revenir à la version précédente »']],
@@ -3183,6 +3186,32 @@ $('#setsort').onclick = () => {
 $('#setclear').onclick = () => { if (!SET.ids.length || !confirm('Vider la liste de soirée ?')) return; SET.ids = []; SET.played.clear(); setSave(); djRenderSet(); djRenderLib(true); };
 $('#autodj').onclick = autoToggle;
 $('#setall').onclick = setAddAll;
+// Auto-DJ sur un dossier : choisir le dossier → ses morceaux forment la liste de soirée → l'Auto-DJ démarre
+$('#autodir').onclick = async () => {
+  const b = $('#autodir'); if (b.disabled) return;
+  b.disabled = true;
+  try {
+    const dir = await pickDir('autodj'); if (!dir) return;
+    const n0 = (state.fimp || {}).n || 0;
+    const r = await api('/api/importdir', { dir }); if (r.error) { toast(r.error, 'err'); return; }
+    toast('Lecture du dossier…');
+    let f = null;
+    for (let i = 0; i < 600; i++) {
+      await new Promise(res => setTimeout(res, 500));
+      const st = await api('/api/state'); render(st);
+      if (st.fimp && st.fimp.n > n0 && st.fimp.status === 'fini') { f = st.fimp; break; }
+    }
+    if (!f || !f.ids.length) { toast('Aucun morceau lisible dans ce dossier', 'err'); return; }
+    let ids = f.ids;
+    if (SET.ids.length && !(SET.ids.length === ids.length && SET.ids.every((x, k) => x === ids[k]))) {
+      if (!confirm(`Remplacer la liste de soirée (${SET.ids.length} titre${SET.ids.length > 1 ? 's' : ''}) par les ${ids.length} morceaux du dossier « ${f.name} » ?\n\nOK : remplacer    Annuler : les ajouter à la suite`)) ids = SET.ids.concat(ids.filter(x => !SET.ids.includes(x)));
+    }
+    SET.ids = ids; SET.played = new Set(); setSave(); djRenderSet(); djRenderLib(true);
+    if (!DJ.auto) autoToggle();
+    toast(`Auto-DJ lancé sur « ${f.name} » : ${f.ids.length} morceau${f.ids.length > 1 ? 'x' : ''}`, 'ok');
+  } catch (e) { toast(e.message, 'err'); }
+  finally { b.disabled = false; }
+};
 autoBtn();
 
 /* ---------- Tracklist de soirée : ce qui passe vraiment dans la salle ---------- */
@@ -3504,7 +3533,7 @@ function render(s){
         ${canSplit(x) && !x.split ? `<button class="ib" data-act="split" data-id="${x.id}" title="Découper cette mixtape en morceaux (l'original reste intact)">${I.cut}</button>` : ''}
         ${x.exists && !x.sep && !(x.voix && x.instru) ? `<button class="ib" data-act="separate" data-id="${x.id}" title="Séparer voix / instrumental">${I.split}</button>` : ''}
         ${x.exists ? `<button class="ib" data-act="reveal" data-id="${x.id}" title="Afficher dans le dossier">${I.reveal}</button>` : ''}
-        <button class="ib del" data-act="${x.exists ? 'delete' : 'forget'}" data-id="${x.id}" title="${x.exists ? 'Supprimer' : 'Retirer de la liste'}">${x.exists ? I.trash : I.x}</button>
+        <button class="ib del" data-act="${x.exists && !x.outside ? 'delete' : 'forget'}" data-id="${x.id}" title="${x.exists && !x.outside ? 'Supprimer' : x.outside ? 'Retirer de la bibliothèque (le fichier reste dans ton dossier)' : 'Retirer de la liste'}">${x.exists && !x.outside ? I.trash : I.x}</button>
       </div>
     </div>`).join('')
     : `<div class="empty">${I.note}<div>${filter ? 'Aucun résultat' : 'Tes MP3 apparaîtront ici'}</div></div>`;
@@ -5859,8 +5888,12 @@ function Start-LibScan {
     if ($gone.Count) { foreach ($g in $gone) { $history.Remove($g) }; Save-History }
     $paths = Get-LibCandidates
     if (-not $paths.Count) { return }
+    $script:lib.job = Start-ProbeJob $paths 'scan'
+}
+# Lit titre, artiste, durée, débit et pochette d'une liste de fichiers (en tâche de fond)
+function Start-ProbeJob($paths, [string]$tag) {
     $covers = Join-Path $Data 'pochettes'
-    $script:lib.job = Start-Job -ArgumentList $Ffmpeg, (Join-Path $Bin 'ffprobe.exe'), ($paths -join '|'), $covers, (Join-Path $Data 'scan.json') -ScriptBlock {
+    return Start-Job -ArgumentList $Ffmpeg, (Join-Path $Bin 'ffprobe.exe'), (@($paths) -join '|'), $covers, (Join-Path $Data "$tag.json") -ScriptBlock {
         param($ffmpeg, $ffprobe, $joined, $covers, $tmp)
         if (-not (Test-Path -LiteralPath $ffprobe)) { $ffprobe = 'ffprobe' }
         [void](New-Item -ItemType Directory -Path $covers -Force)
@@ -5900,6 +5933,19 @@ function Update-LibScan {
         if ($j.State -eq 'Running' -or $j.State -eq 'NotStarted') { return }
         $res = @(Receive-Job $j -ErrorAction SilentlyContinue | Where-Object { $_ -is [hashtable] })
         Remove-Job $j -Force -ErrorAction SilentlyContinue; $script:lib.job = $null
+        $n = Add-LibEntries $res
+        if ($n) {
+            Add-News ("$n morceau" + $(if ($n -gt 1) { 'x' } else { '' }) + ' trouvé' + $(if ($n -gt 1) { 's' } else { '' }) + ' dans ton dossier MP3 et ajouté' + $(if ($n -gt 1) { 's' } else { '' }) + ' à la bibliothèque')
+            Write-Log "Bibliothèque : $n fichier(s) du dossier MP3 ajouté(s)"
+        }
+        return
+    }
+    if ($script:current) { return }   # téléchargement en cours : on scanne après
+    $root = Get-Out
+    if ($script:lib.root -ne $root) { $script:lib.root = $root; $script:lib.want = $true }   # dossier MP3 changé dans les paramètres
+    if ($script:lib.want -or ((Get-Date) - $script:lib.last).TotalSeconds -ge 90) { Start-LibScan }
+}
+function Add-LibEntries($res) {
         $known = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
         foreach ($h in $history) { [void]$known.Add((Get-HistPath $h)) }
         $n = 0
@@ -5917,17 +5963,35 @@ function Update-LibScan {
             }
             [void]$history.Insert(0, $h); [void]$known.Add($fi.FullName); $n++
         }
-        if ($n) {
-            Save-History
-            Add-News ("$n morceau" + $(if ($n -gt 1) { 'x' } else { '' }) + ' trouvé' + $(if ($n -gt 1) { 's' } else { '' }) + ' dans ton dossier MP3 et ajouté' + $(if ($n -gt 1) { 's' } else { '' }) + ' à la bibliothèque')
-            Write-Log "Bibliothèque : $n fichier(s) du dossier MP3 ajouté(s)"
-        }
-        return
-    }
-    if ($script:current) { return }   # téléchargement en cours : on scanne après
-    $root = Get-Out
-    if ($script:lib.root -ne $root) { $script:lib.root = $root; $script:lib.want = $true }   # dossier MP3 changé dans les paramètres
-    if ($script:lib.want -or ((Get-Date) - $script:lib.last).TotalSeconds -ge 90) { Start-LibScan }
+        if ($n) { Save-History }
+        return $n
+}
+
+# Auto-DJ sur un dossier choisi (n'importe où sur le PC) : ses morceaux rejoignent la bibliothèque et forment la liste de soirée
+$script:fimp = @{ status = 'vide'; n = 0; dir = ''; name = ''; total = 0; ids = @(); job = $null; paths = @() }
+function Start-FolderImport([string]$dir) {
+    if (-not $dir -or -not (Test-Path -LiteralPath $dir -PathType Container)) { return 'Dossier introuvable' }
+    if ($script:fimp.job) { return 'Un dossier est déjà en cours de lecture' }
+    $files = @(Get-ChildItem -LiteralPath $dir -File -Recurse -ErrorAction SilentlyContinue | Where-Object { $LibExt -contains $_.Extension.ToLower() -and $_.Name -notmatch ' \((Voix|Instrumental)\)\.mp3$' -and -not $_.Name.StartsWith('.') } | Sort-Object FullName | Select-Object -First 500)
+    if (-not $files.Count) { return 'Aucun morceau (MP3, M4A, WAV, FLAC…) dans ce dossier' }
+    $known = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
+    foreach ($h in $history) { [void]$known.Add((Get-HistPath $h)) }
+    $new = @($files | Where-Object { -not $known.Contains($_.FullName) } | ForEach-Object { $_.FullName })
+    $script:fimp = @{ status = 'lecture'; n = [int]$script:fimp.n + 1; dir = $dir; name = (Split-Path $dir -Leaf); total = $files.Count; ids = @(); job = $null; paths = @($files | ForEach-Object { $_.FullName }) }
+    if ($new.Count) { $script:fimp.job = Start-ProbeJob $new 'dossier' } else { Complete-FolderImport @() }
+    return ''
+}
+function Complete-FolderImport($res) {
+    [void](Add-LibEntries $res)
+    $byPath = @{}; foreach ($h in $history) { $byPath[(Get-HistPath $h).ToLower()] = $h.id }
+    $script:fimp.ids = @($script:fimp.paths | ForEach-Object { $byPath[$_.ToLower()] } | Where-Object { $_ })
+    $script:fimp.status = 'fini'; $script:fimp.job = $null
+}
+function Update-FolderImport {
+    $j = $script:fimp.job; if (-not $j -or $j.State -eq 'Running' -or $j.State -eq 'NotStarted') { return }
+    $res = @(Receive-Job $j -ErrorAction SilentlyContinue | Where-Object { $_ -is [hashtable] })
+    Remove-Job $j -Force -ErrorAction SilentlyContinue
+    Complete-FolderImport $res
 }
 
 function Add-News([string]$t) { $script:newsN++; [void]$script:news.Add(@{ n = $script:newsN; text = $t }); while ($script:news.Count -gt 6) { $script:news.RemoveAt(0) } }
@@ -6834,6 +6898,7 @@ function Send-File($ctx, [string]$path, [string]$type) {
 function Send-Json($ctx, $obj) { Send $ctx 200 (ConvertTo-Json -InputObject $obj -Depth 5 -Compress) 'application/json; charset=utf-8' }
 
 function Get-State {
+    $outPfx = (Get-Out).TrimEnd('\', '/') + [IO.Path]::DirectorySeparatorChar
     $hist = @($history | ForEach-Object {
         [PSCustomObject]@{
             id = $_.id; vid = $_.vid; thumb = $_.thumb; title = $_.title; uploader = $_.uploader; duration = $_.duration
@@ -6843,6 +6908,7 @@ function Get-State {
             instru = [bool]($_.instru -and (Test-Path -LiteralPath $_.instru))
             sep = $(if ($sq = Find-Sep $_.id) { @{ status = $sq.status; progress = $sq.progress; error = $sq.error } } else { $null })
             chapters = $_.chapters; fromMix = $_.fromMix; part = $_.part; local = [bool]$_.local
+            outside = [bool]($_.local -and -not ([string]$_.path).StartsWith($outPfx, [StringComparison]::OrdinalIgnoreCase))
             splitDir = $(if ($_.splitDir -and (Test-Path -LiteralPath $_.splitDir)) { $_.splitDir } else { '' })
             split = $(if ($sp = Find-Split $_.id) { @{ status = $sp.status; progress = $sp.progress; done = $sp.done; total = $sp.total; error = $sp.error } } else { $null })
         }
@@ -6867,6 +6933,7 @@ function Get-State {
             state = $script:upd.state; latest = $script:upd.latest; error = $script:upd.error; canApply = $CanSelfUpdate
             notes = @($script:upd.notes); busy = (Test-Busy); planned = $script:updateWhenIdle; prev = (Get-PrevVersion)
         }
+        fimp = @{ status = $script:fimp.status; n = $script:fimp.n; name = $script:fimp.name; total = $script:fimp.total; ids = @($script:fimp.ids) }
         playlist = @{ status = $script:pl.status; title = $script:pl.title; count = $script:pl.count; single = $script:pl.single; radio = $script:pl.radio; followed = $script:pl.followed; sample = @($script:pl.sample); listId = $script:pl.listId; dz = [bool]$script:pl.dz; error = [string]$script:pl.error; dzType = [string]$script:pl.dzType }
         follows = @($script:follows | ForEach-Object { @{ listId = $_.listId; title = $_.title; count = @($_.seen).Count; last = $_.last; dz = [bool]$_.dz } })
         followBusy = [bool]($script:followRun -or $script:followQueue.Count)
@@ -6962,6 +7029,7 @@ function Invoke-Request($ctx) {
             }
         }
         '/api/dismiss' { $it = Find-Queue $id; if ($it) { $queue.Remove($it) } }
+        '/api/importdir' { $err = Start-FolderImport ([string]$body.dir); if ($err) { Send-Json $ctx @{ error = $err }; return } }
         '/api/libscan' { if (-not $script:lib.job -and ((Get-Date) - $script:lib.last).TotalSeconds -ge 5) { $script:lib.want = $true } }
         '/api/dzpick' {
             # Version choisie à la main pour un titre Deezer : on garde ses infos Deezer
@@ -7118,7 +7186,7 @@ function Invoke-Request($ctx) {
         }
         '/api/pickdir' {
             $k = [string]$body.kind
-            Start-Pick $k $(if ($k -eq 'mx') { 'Choisis le dossier de MP3 à mixer (les sous-dossiers sont inclus)' } elseif ($k -eq 'pack') { 'Choisis le pack de sons (fichier ZIP) ou des sons à importer' } elseif ($k -eq 'packdir') { 'Choisis le dossier de sons à importer (les sous-dossiers sont inclus)' } else { 'Choisis la clé USB ou le dossier où copier les titres' }) ''
+            Start-Pick $k $(if ($k -eq 'autodj') { 'Choisis le dossier de morceaux à enchaîner avec l''Auto-DJ (les sous-dossiers sont inclus)' } elseif ($k -eq 'mx') { 'Choisis le dossier de MP3 à mixer (les sous-dossiers sont inclus)' } elseif ($k -eq 'pack') { 'Choisis le pack de sons (fichier ZIP) ou des sons à importer' } elseif ($k -eq 'packdir') { 'Choisis le dossier de sons à importer (les sous-dossiers sont inclus)' } else { 'Choisis la clé USB ou le dossier où copier les titres' }) ''
         }
         '/api/export' {
             if ($script:expJob) { Send-Json $ctx @{ error = 'Une copie est déjà en cours' }; return }
@@ -7266,6 +7334,7 @@ while ($true) {
         try { Update-SoundGen } catch { Write-LogOnce 'Update-SoundGen' $_ }
         try { Update-PackImport } catch { Write-LogOnce 'Update-PackImport' $_ }
         try { Update-LibScan } catch { Write-LogOnce 'Update-LibScan' $_ }
+        try { Update-FolderImport } catch { Write-LogOnce 'Update-FolderImport' $_ }
         if ($CanSelfUpdate -and ($now - $script:lastUpdCheck).TotalSeconds -gt $UpdateEvery) { try { Start-UpdateCheck } catch {} }
         # Mise à jour programmée « à la fin des téléchargements » : on l'installe dès que tout est terminé
         if ($script:updateWhenIdle -and -not (Test-Busy)) {

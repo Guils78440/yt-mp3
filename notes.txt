@@ -1,4 +1,2 @@
-- Bibliothèque : les morceaux que tu poses toi-même dans le dossier MP3 (et ses sous-dossiers) apparaissent tout seuls, avec leur titre, leur artiste et leur pochette, prêts pour le Mix et l’Auto-DJ
-- Le dossier est revérifié au démarrage, quand tu reviens sur la fenêtre et toutes les 90 secondes ; un fichier supprimé du dossier disparaît aussi de la liste
-- Mix : bouton « Tout ajouter à la liste » pour mettre toute la bibliothèque (ou ta recherche) dans la liste de soirée d’un coup
-- Bouton Auto-DJ : nouvelle icône « lecture en boucle » (l’ancienne ressemblait à un chargement bloqué), animée seulement quand l’Auto-DJ tourne
+- Auto-DJ sur un dossier : bouton « Dossier… » à côté de l’Auto-DJ, tu choisis un dossier de ton PC (playlist, soirée…), ses morceaux forment la liste de soirée dans l’ordre des fichiers et l’Auto-DJ démarre
+- Les morceaux d’un dossier choisi ainsi se retirent de la bibliothèque sans jamais supprimer tes fichiers
