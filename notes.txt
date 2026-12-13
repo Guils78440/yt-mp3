@@ -1,2 +1,6 @@
+- Correction : les morceaux trouvés dans un dossier gardent l’ordre des fichiers (01, 02, 03…) au lieu d’arriver à l’envers
+- Liste de soirée : bouton « Trier » avec 4 choix : dans l’ordre des fichiers (01, 02, 03…), aléatoire, alphabétique ou par tempo
+- Les questions de confirmation (supprimer, vider une liste, dossier pour l’Auto-DJ…) s’affichent dans une fenêtre aux couleurs de l’appli au lieu de la fenêtre blanche du navigateur ; pour un dossier : « Remplacer la liste », « Ajouter à la suite » ou « Annuler »
+- « Dossier MP3 », « Afficher dans le dossier » et les autres boutons qui ouvrent l’explorateur : la fenêtre s’ouvre maintenant au premier plan, devant YT MP3
 - Auto-DJ sur un dossier : bouton « Dossier… » à côté de l’Auto-DJ, tu choisis un dossier de ton PC (playlist, soirée…), ses morceaux forment la liste de soirée dans l’ordre des fichiers et l’Auto-DJ démarre
 - Les morceaux d’un dossier choisi ainsi se retirent de la bibliothèque sans jamais supprimer tes fichiers

@@ -4,7 +4,7 @@
 # =====================================================================
 
 $ErrorActionPreference = 'Stop'
-$AppVersion = '4.5.0'   # à incrémenter à chaque évolution (voir CHANGELOG dans l'interface)
+$AppVersion = '4.5.1'   # à incrémenter à chaque évolution (voir CHANGELOG dans l'interface)
 # Dossier de l'application : celui du script (version installée) ou celui du .bat (version portable)
 $Root = $PSScriptRoot
 if ($env:YTMP3_DIR) { $Root = $env:YTMP3_DIR.TrimEnd('\', '/') }
@@ -810,6 +810,19 @@ kbd{font-size:11px;background:rgba(255,255,255,.06);border:1px solid rgba(255,25
 .cpmix .acts{display:flex;gap:8px;flex-wrap:wrap}
 .cpmix button{min-height:38px;padding:0 13px;border-radius:10px;border:1px solid rgba(255,255,255,.16);font-size:13px}
 .tag.nrg{color:var(--warn)}
+.askov{z-index:40}.askov .box{animation:askin .16s ease-out}
+@keyframes askin{from{transform:translateY(8px) scale(.98);opacity:0}to{transform:none;opacity:1}}
+#askbox .dlg-ic.warn{background:linear-gradient(135deg,#ff6b6b,#e5484d);box-shadow:0 8px 24px #e5484d40}
+#askbox p{color:var(--muted);line-height:1.5;margin-top:6px}
+#askbox{width:min(540px,92vw)}#askbox .dlg-ic{color:#fff}#askbox .dlg-ic svg{width:22px;height:22px}
+#askbox .dlg-btns{flex-wrap:wrap}
+#askbox .dlg-btns.col{flex-direction:column;align-items:stretch;gap:8px}
+#askbox .dlg-btns.col button{justify-content:flex-start;text-align:left;padding:11px 14px;margin:0}
+#askbox .dlg-btns.col button:last-child{justify-content:center;margin-top:4px}
+#askbox .ai{font-size:18px;width:26px;text-align:center;flex:none}
+#askbox .al{display:flex;flex-direction:column}#askbox .al small{font-size:12px;font-weight:400;opacity:.7;margin-top:2px}
+#askbox .dlg-btns.col .btn-ghost:hover{border-color:var(--a1)}
+.go.danger{background:linear-gradient(135deg,#ff6b6b,#e5484d);box-shadow:0 8px 22px #e5484d35}
 .djlibpanel .sh{flex-wrap:wrap;row-gap:6px}#setall{font-size:12.5px;white-space:nowrap}
 #autodj.on svg{animation:autopulse 1.6s ease-in-out infinite}
 @keyframes autopulse{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(1.12);opacity:.75}}
@@ -943,7 +956,7 @@ kbd{font-size:11px;background:rgba(255,255,255,.06);border:1px solid rgba(255,25
       <section class="setpanel">
         <div class="sh"><h2>Liste de soirée</h2><span class="count" id="setcount"></span><div class="sp"></div>
           <button class="lnk" id="tlbtn" title="Tracklist de soirée : les morceaux passés dans la salle, avec l'heure, à copier ou enregistrer">Tracklist</button>
-          <button class="lnk" id="setsort" title="Trie par tempo croissant pour faire monter l'énergie">Trier par BPM</button>
+          <button class="lnk" id="setsort" title="Trie la liste : dans l’ordre des fichiers, au hasard, de A à Z ou par tempo">Trier</button>
           <button class="lnk" id="setclear">Vider</button></div>
         <div class="cpmix" id="cpmix"></div>
         <div class="autorow"><button class="btn-ghost recb autodjb" id="autodj" title="Auto-DJ : enchaîne tout seul la liste de soirée (puis des morceaux compatibles)"></button>
@@ -1123,6 +1136,7 @@ kbd{font-size:11px;background:rgba(255,255,255,.06);border:1px solid rgba(255,25
   <div id="exprog"></div>
   <div class="dlg-btns"><button class="btn-ghost" id="exclose">Fermer</button><button class="go" id="exgo">Copier</button></div>
 </div></div>
+<div class="overlay askov" id="askdlg"><div class="box dlg" id="askbox"></div></div>
 <div class="overlay" id="tldlg"><div class="box dlg wide">
   <h3 style="margin-top:0">Tracklist de soirée</h3>
   <p>Chaque morceau qui passe dans la salle plus de 20 secondes est noté ici, avec l'heure. Copie-la pour une description YouTube ou Mixcloud, ou garde-la en fichier texte.</p>
@@ -1304,6 +1318,28 @@ async function pickDir(kind){
   }
   return '';
 }
+/* Fenêtre de confirmation aux couleurs de l'appli (remplace les fenêtres blanches du navigateur).
+   ask(titre, texte, boutons) → valeur du bouton cliqué, ou null (Échap, clic à côté) */
+function ask(title, text, btns, danger, col){
+  btns = btns || [{ label: 'Annuler', value: false }, { label: 'OK', value: true, kind: 'go' }];
+  return new Promise(res => {
+    const ov = $('#askdlg'), box = $('#askbox');
+    const ic = danger ? I.trash : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.2a2.6 2.6 0 0 1 5 .9c0 1.7-2.5 2.2-2.5 3.9"/><path d="M12 17h.01"/></svg>';
+    box.innerHTML = `<div class="dlg-ic${danger ? ' warn' : ''}">${ic}</div><h3>${esc(title)}</h3>${text ? `<p>${esc(text).replace(/\n/g, '<br>')}</p>` : ''}
+      <div class="dlg-btns${col ? ' col' : ''}">${btns.map((b, i) => `<button type="button" class="${b.kind === 'go' ? 'go' + (danger ? ' danger' : '') : 'btn-ghost'}" data-ask="${i}">${b.icon ? `<span class="ai">${b.icon}</span>` : ''}<span class="al">${esc(b.label)}${b.sub ? `<small>${esc(b.sub)}</small>` : ''}</span></button>`).join('')}</div>`;
+    ov.classList.add('show');
+    const done = v => { ov.classList.remove('show'); document.removeEventListener('keydown', key, true); ov.onclick = null; res(v); };
+    const key = e => {
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); done(null); }
+      else if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); const f = document.activeElement && document.activeElement.closest && document.activeElement.closest('[data-ask]'); done(btns[f ? +f.dataset.ask : btns.findIndex(b => b.kind === 'go')]?.value ?? null); }
+      else e.stopPropagation();   // pas de raccourcis du Mix pendant la question
+    };
+    document.addEventListener('keydown', key, true);
+    ov.onclick = e => { const b = e.target.closest('[data-ask]'); if (b) done(btns[+b.dataset.ask].value); else if (e.target === ov) done(null); };
+    setTimeout(() => { const g = box.querySelector('.go'); if (g) g.focus(); }, 30);
+  });
+}
+const askYes = async (title, text, okLabel, danger) => (await ask(title, text, [{ label: 'Annuler', value: false }, { label: okLabel || 'OK', value: true, kind: 'go' }], danger)) === true;
 async function api(path, body){
   let r;
   try { r = await fetch(path, body === undefined ? {} : {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)}); }
@@ -1416,6 +1452,7 @@ document.addEventListener('drop', e => { e.preventDefault(); add(e.dataTransfer.
 
 /* --- Journal des versions : ajouter une entrée en tête à chaque évolution --- */
 const CHANGELOG = [
+  ['4.5.1', '13/12/2026', ['Correction : les morceaux trouvés dans un dossier gardent l’ordre des fichiers (01, 02, 03…) au lieu d’arriver à l’envers', 'Liste de soirée : bouton « Trier » avec 4 choix : dans l’ordre des fichiers (01, 02, 03…), aléatoire, alphabétique ou par tempo', 'Les questions de confirmation (supprimer, vider une liste, dossier pour l’Auto-DJ…) s’affichent dans une fenêtre aux couleurs de l’appli au lieu de la fenêtre blanche du navigateur ; pour un dossier : « Remplacer la liste », « Ajouter à la suite » ou « Annuler »', '« Dossier MP3 », « Afficher dans le dossier » et les autres boutons qui ouvrent l’explorateur : la fenêtre s’ouvre maintenant au premier plan, devant YT MP3']],
   ['4.5', '13/12/2026', ['Auto-DJ sur un dossier : bouton « Dossier… » à côté de l’Auto-DJ, tu choisis un dossier de ton PC (playlist, soirée…), ses morceaux forment la liste de soirée dans l’ordre des fichiers et l’Auto-DJ démarre', 'Les morceaux d’un dossier choisi ainsi se retirent de la bibliothèque sans jamais supprimer tes fichiers']],
   ['4.4', '13/12/2026', ['Bibliothèque : les morceaux que tu poses toi-même dans le dossier MP3 (et ses sous-dossiers) apparaissent tout seuls, avec leur titre, leur artiste et leur pochette, prêts pour le Mix et l’Auto-DJ', 'Le dossier est revérifié au démarrage, quand tu reviens sur la fenêtre et toutes les 90 secondes ; un fichier supprimé du dossier disparaît aussi de la liste', 'Mix : bouton « Tout ajouter à la liste » pour mettre toute la bibliothèque (ou ta recherche) dans la liste de soirée d’un coup', 'Bouton Auto-DJ : nouvelle icône « lecture en boucle » (l’ancienne ressemblait à un chargement bloqué), animée seulement quand l’Auto-DJ tourne']],
   ['4.3.1', '02/12/2026', ['Nouveau logo (lecture + téléchargement + étincelle IA), affiché dans la barre des tâches, la barre de titre, le raccourci du bureau et sur la télécommande du téléphone']],
@@ -1697,7 +1734,7 @@ function renderUpdate(s){
   if (u.prev && u.canApply && !u.planned) html += `<div class="rollb"><button class="lnk" id="rollback">Revenir à la version précédente (v${esc(u.prev)})</button></div>`;
   $('#updbox').innerHTML = html;
   const rb = $('#rollback'); if (rb) rb.onclick = async () => {
-    if (!confirm(`Revenir à la v${u.prev} ?\n\nYT MP3 redémarre dans l’ancienne version. Ta bibliothèque et tes réglages ne bougent pas, et tu pourras réinstaller la v${s.appVersion} plus tard depuis cet écran.`)) return;
+    if (!(await askYes(`Revenir à la v${u.prev} ?`, `YT MP3 redémarre dans l’ancienne version. Ta bibliothèque et tes réglages ne bougent pas, et tu pourras réinstaller la v${s.appVersion} plus tard depuis cet écran.`, `Revenir à la v${u.prev}`))) return;
     try { localStorage.setItem('updDismissed', s.appVersion); } catch {}   // l'ancienne version ne reproposera pas tout de suite celle-ci
     try { const r = await api('/api/rollback', {}); if (r.error) { toast(r.error, 'err'); return; } showUpdating(u.prev, true); } catch(e){ toast(e.message, 'err'); }
   };
@@ -3178,12 +3215,32 @@ $('#setlist').addEventListener('drop', e => {
   const to = +it.dataset.i, [m] = SET.ids.splice(dragFrom, 1); SET.ids.splice(to, 0, m);
   dragFrom = null; setSave(); setKey = ''; djRenderSet();
 });
-$('#setsort').onclick = () => {
-  const info = LSJ.get('djinfo', {});
-  SET.ids.sort((a, b) => ((info[a] || {}).bpm || 999) - ((info[b] || {}).bpm || 999));
-  setSave(); setKey = ''; djRenderSet(); toast('Liste triée par tempo croissant');
+$('#setsort').onclick = async () => {
+  if (SET.ids.length < 2) return;
+  const how = await ask('Trier la liste de soirée', 'Dans quel ordre veux-tu enchaîner les morceaux ?', [
+    { label: 'Dans l’ordre', sub: 'Ordre des fichiers : 01, 02, 03…', value: 'nom', icon: '🔢' },
+    { label: 'Aléatoire', sub: 'Mélangés au hasard', value: 'hasard', icon: '🔀' },
+    { label: 'Alphabétique', sub: 'Par titre, de A à Z', value: 'alpha', icon: '🔤' },
+    { label: 'Par tempo', sub: 'Du plus lent au plus rapide : l’énergie monte', value: 'bpm', icon: '🎚️' },
+    { label: 'Annuler', value: null }], false, true);
+  if (!how) return;
+  const cmp = (a, b) => String(a).localeCompare(String(b), 'fr', { numeric: true, sensitivity: 'base' });
+  if (how === 'bpm') {
+    const info = LSJ.get('djinfo', {});
+    SET.ids.sort((a, b) => ((info[a] || {}).bpm || 999) - ((info[b] || {}).bpm || 999));
+  } else if (how === 'hasard') {
+    for (let i = SET.ids.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [SET.ids[i], SET.ids[j]] = [SET.ids[j], SET.ids[i]]; }
+  } else if (how === 'alpha') {
+    const t = id => ((byId(id) || {}).title || '').replace(/^\s*\d{1,3}\s*[-.)–]\s*/, '');   // « 03 - Lets Groove » se range à L
+    SET.ids.sort((a, b) => cmp(t(a), t(b)));
+  } else {
+    const nm = id => { const x = byId(id) || {}; return x.file || x.title || ''; };
+    SET.ids.sort((a, b) => cmp(nm(a), nm(b)));
+  }
+  SET.played = new Set(); setSave(); setKey = ''; djRenderSet(); djRenderLib(true);
+  toast({ nom: 'Liste remise dans l’ordre des fichiers', hasard: 'Liste mélangée au hasard', alpha: 'Liste triée de A à Z', bpm: 'Liste triée par tempo croissant' }[how], 'ok');
 };
-$('#setclear').onclick = () => { if (!SET.ids.length || !confirm('Vider la liste de soirée ?')) return; SET.ids = []; SET.played.clear(); setSave(); djRenderSet(); djRenderLib(true); };
+$('#setclear').onclick = async () => { if (!SET.ids.length || !(await askYes('Vider la liste de soirée ?', 'Les morceaux restent dans ta bibliothèque.', 'Vider la liste', true))) return; SET.ids = []; SET.played.clear(); setSave(); djRenderSet(); djRenderLib(true); };
 $('#autodj').onclick = autoToggle;
 $('#setall').onclick = setAddAll;
 // Auto-DJ sur un dossier : choisir le dossier → ses morceaux forment la liste de soirée → l'Auto-DJ démarre
@@ -3204,7 +3261,10 @@ $('#autodir').onclick = async () => {
     if (!f || !f.ids.length) { toast('Aucun morceau lisible dans ce dossier', 'err'); return; }
     let ids = f.ids;
     if (SET.ids.length && !(SET.ids.length === ids.length && SET.ids.every((x, k) => x === ids[k]))) {
-      if (!confirm(`Remplacer la liste de soirée (${SET.ids.length} titre${SET.ids.length > 1 ? 's' : ''}) par les ${ids.length} morceaux du dossier « ${f.name} » ?\n\nOK : remplacer    Annuler : les ajouter à la suite`)) ids = SET.ids.concat(ids.filter(x => !SET.ids.includes(x)));
+      const v = await ask(`Dossier « ${f.name} »`, `Ta liste de soirée contient déjà ${SET.ids.length} titre${SET.ids.length > 1 ? 's' : ''}. Que faire des ${ids.length} morceau${ids.length > 1 ? 'x' : ''} de ce dossier ?`,
+        [{ label: 'Annuler', value: null }, { label: 'Ajouter à la suite', value: 'add' }, { label: 'Remplacer la liste', value: 'rep', kind: 'go' }]);
+      if (!v) return;
+      if (v === 'add') ids = SET.ids.concat(ids.filter(x => !SET.ids.includes(x)));
     }
     SET.ids = ids; SET.played = new Set(); setSave(); djRenderSet(); djRenderLib(true);
     if (!DJ.auto) autoToggle();
@@ -3441,10 +3501,10 @@ document.body.addEventListener('click', async e => {
   if (act === 'sepinstall') toast('Installation du module lancée');
   if (act === 'gpuinstall') toast('Téléchargement de la version carte graphique lancé');
   if (act === 'checkupdate') { updKey = ''; }
-  if (act === 'delete' && !confirm('Envoyer ce MP3 à la corbeille ?')) return;
+  if (act === 'delete' && !(await askYes('Envoyer ce MP3 à la corbeille ?', `« ${(byId(id) || {}).title || ''} »\nTu pourras le récupérer dans la corbeille de Windows.`, 'Mettre à la corbeille', true))) return;
   if (act === 'split') {
     const x = byId(id), n = x && x.chapters >= 2 ? `${x.chapters} morceaux` : 'morceaux (selon les chapitres de la vidéo)';
-    if (!confirm(`Découper « ${x ? x.title : ''} » en ${n} ?\n\nLe fichier d'origine reste intact : les morceaux sont créés dans un dossier à part.`)) return;
+    if (!(await askYes(`Découper « ${x ? x.title : ''} » en ${n} ?`, `Le fichier d'origine reste intact : les morceaux sont créés dans un dossier à part.`, 'Découper'))) return;
   }
   try { const s = await api('/api/' + act, {id, stem: b.dataset.stem}); if (s && s.setup) render(s); }
   catch(err){ toast(err.message, 'err'); }
@@ -3595,7 +3655,7 @@ function renderFollows(s){
 }
 $('#plbox').addEventListener('click', async e => {
   const u = e.target.closest('[data-unfollow]');
-  if (u) { if (!confirm('Ne plus suivre cette playlist ? Les titres déjà téléchargés restent dans ta bibliothèque.')) return; try { render(await api('/api/unfollow', {listId: u.dataset.unfollow})); toast('Playlist retirée'); } catch(err){ toast(err.message, 'err'); } return; }
+  if (u) { if (!(await askYes('Ne plus suivre cette playlist ?', 'Les titres déjà téléchargés restent dans ta bibliothèque.', 'Ne plus suivre', true))) return; try { render(await api('/api/unfollow', {listId: u.dataset.unfollow})); toast('Playlist retirée'); } catch(err){ toast(err.message, 'err'); } return; }
   if (e.target.closest('#fwcheck')) { try { render(await api('/api/followcheck', {})); toast('Vérification des playlists lancée'); } catch(err){ toast(err.message, 'err'); } }
 });
 let newsSeen = null;
@@ -4039,7 +4099,7 @@ $('#mxdir').onclick = async () => {
     if (!MX.opts.title) { MX.opts.title = 'Mixtape ' + r.dir.split(/[\\/]/).filter(Boolean).pop(); mxSave(); mxKey = ''; mxRender(); }
   } catch(err){ toast(err.message, 'err'); }
 };
-$('#mxclear').onclick = () => { if (!MX.items.length || !confirm('Retirer tous les morceaux de la mixtape ? (les fichiers ne sont pas touchés)')) return; MX.items = []; MX.tr = {}; mxSave(); mxKey = ''; mxRender(); };
+$('#mxclear').onclick = async () => { if (!MX.items.length || !(await askYes('Retirer tous les morceaux de la mixtape ?', 'Tes fichiers ne sont pas touchés.', 'Tout retirer', true))) return; MX.items = []; MX.tr = {}; mxSave(); mxKey = ''; mxRender(); };
 $('#mxlist').addEventListener('click', e => {
   const rm = e.target.closest('[data-mxrm]'); if (rm) { MX.items.splice(+rm.dataset.mxrm, 1); mxSave(); mxKey = ''; mxRender(); return; }
   const pv = e.target.closest('[data-mxpv]'); if (pv) mxPreview(+pv.dataset.mxpv);
@@ -4181,7 +4241,7 @@ async function telRefresh(){ try { telInfo = (await api('/api/remoteinfo', {})).
 $('#telbtn').onclick = () => { $('#teldlg').classList.add('show'); telRefresh(); };
 $('#telclose').onclick = () => $('#teldlg').classList.remove('show');
 $('#telopt').onclick = async () => { try { telInfo = (await api('/api/remoteset', { on: !(telInfo && telInfo.on) })).remote; telRender(); } catch(err){ toast(err.message, 'err'); } };
-$('#telnew').onclick = async () => { if (!confirm('Créer un nouveau lien secret ? Le téléphone devra rescanner le QR code.')) return; try { telInfo = (await api('/api/remotenewkey', {})).remote; telRender(); } catch {} };
+$('#telnew').onclick = async () => { if (!(await askYes('Créer un nouveau lien secret ?', 'L’ancien lien ne marchera plus : le téléphone devra rescanner le QR code.', 'Créer un nouveau lien'))) return; try { telInfo = (await api('/api/remotenewkey', {})).remote; telRender(); } catch {} };
 setInterval(() => { if ($('#teldlg').classList.contains('show')) telRefresh(); }, 3000);
 
 function telStatus(){
@@ -4450,9 +4510,9 @@ function cpMixtapePick(minutes, recent){
   const pick = best ? lib.slice(best.i, best.j + 1) : lib;
   return pick.map(p => p.x);
 }
-function cpMakeMixtape(list, title){
+async function cpMakeMixtape(list, title){
   if (!list.length) return toast('Pas assez de morceaux analysés pour une mixtape', 'err');
-  if (MX.items.length && !confirm(`Remplacer les ${MX.items.length} morceaux déjà dans l'onglet Mixtape ?`)) return;
+  if (MX.items.length && !(await askYes(`Remplacer les ${MX.items.length} morceaux de l’onglet Mixtape ?`, 'Ils seront remplacés par cette nouvelle sélection.', 'Remplacer'))) return;
   MX.items = list.map(x => ({ kind: 'h', id: x.id })); MX.tr = {}; MX.opts.title = title; MX.opts.order = 'tempo'; mxSave();
   show('mx'); toast(`${list.length} morceaux prêts : vérifie l'ordre puis clique sur « Créer la mixtape »`, 'ok');
 }
@@ -4556,7 +4616,7 @@ $('#copibox').addEventListener('click', async e => {
   const b = e.target.closest('[data-copi]'); if (!b) return;
   const ids = b.dataset.ids.split(',').filter(Boolean), k = b.dataset.copi;
   if (k === 'mix') cpMakeMixtape(ids.map(byId).filter(Boolean), 'Mixtape du ' + new Date().toLocaleDateString('fr-FR'));
-  if (k === 'dup') { if (!confirm(`Envoyer ${ids.length} fichier${ids.length > 1 ? 's' : ''} en double à la corbeille ?`)) return; for (const id of ids) { try { render(await api('/api/delete', { id })); } catch(err){ toast(err.message, 'err'); } } toast('Doublon retiré', 'ok'); }
+  if (k === 'dup') { if (!(await askYes(`Envoyer ${ids.length} fichier${ids.length > 1 ? 's' : ''} en double à la corbeille ?`, 'Tu pourras les récupérer dans la corbeille de Windows.', 'Mettre à la corbeille', true))) return; for (const id of ids) { try { render(await api('/api/delete', { id })); } catch(err){ toast(err.message, 'err'); } } toast('Doublon retiré', 'ok'); }
   if (k === 'sep') { for (const id of ids) { try { render(await api('/api/separate', { id })); } catch(err){ toast(err.message, 'err'); } } toast('Séparation lancée', 'ok'); }
   copiKey = '';
 });
@@ -5784,6 +5844,61 @@ function Update-Pick {
     $script:pick.dir = $dir; $script:pick.status = 'fini'
 }
 
+# Ouvre l'explorateur Windows AU PREMIER PLAN. Lancé depuis le moteur (en arrière-plan), Windows le laisse
+# normalement derrière la fenêtre YT MP3 : un petit processus l'ouvre, retrouve sa fenêtre et la passe devant.
+function Open-Explorer([string]$dir, [string]$select) {
+    if ($select) { $dir = [IO.Path]::GetDirectoryName($select) }
+    if (-not $dir -or -not (Test-Path -LiteralPath $dir)) { return }
+    $q = { param($t) "'" + ([string]$t -replace "'", "''") + "'" }
+    $ps = @'
+Add-Type -TypeDefinition @"
+using System; using System.Runtime.InteropServices;
+public static class YtFront {
+    [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, IntPtr p);
+    [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
+    [DllImport("user32.dll")] static extern bool AttachThreadInput(uint a, uint b, bool f);
+    [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
+    [DllImport("user32.dll")] static extern bool BringWindowToTop(IntPtr h);
+    [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr h, int c);
+    [DllImport("user32.dll")] static extern bool IsIconic(IntPtr h);
+    [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr a, int x, int y, int cx, int cy, uint f);
+    public static void Front(IntPtr h) {
+        if (IsIconic(h)) ShowWindow(h, 9);
+        uint fg = GetWindowThreadProcessId(GetForegroundWindow(), IntPtr.Zero), me = GetCurrentThreadId();
+        bool at = fg != me && AttachThreadInput(me, fg, true);
+        SetWindowPos(h, new IntPtr(-1), 0, 0, 0, 0, 3); SetWindowPos(h, new IntPtr(-2), 0, 0, 0, 0, 3);
+        BringWindowToTop(h); SetForegroundWindow(h);
+        if (at) AttachThreadInput(me, fg, false);
+    }
+}
+"@
+$sh = New-Object -ComObject Shell.Application
+$before = @($sh.Windows() | ForEach-Object { try { [long]$_.HWND } catch { 0 } })
+if ($sel) { Start-Process explorer.exe -ArgumentList ('/select,"' + $sel + '"') } else { Start-Process explorer.exe -ArgumentList ('"' + $dir + '"') }
+for ($i = 0; $i -lt 50; $i++) {
+    Start-Sleep -Milliseconds 120
+    foreach ($w in @($sh.Windows())) {
+        $p = ''; try { $p = [string]$w.Document.Folder.Self.Path } catch {}
+        if ($p -and $p.TrimEnd('\') -ieq $dir.TrimEnd('\')) {
+            $h = [long]$w.HWND
+            if ($before -notcontains $h -or $i -gt 12) { [YtFront]::Front([IntPtr]$h); exit }   # nouvelle fenêtre (ou celle déjà ouverte sur ce dossier)
+        }
+    }
+}
+'@
+    $ps = '$dir = ' + (& $q $dir) + "`n" + '$sel = ' + (& $q $select) + "`n" + $ps
+    try {
+        $exe = (Get-Process -Id $PID).Path
+        $enc = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($ps))
+        Start-Process -FilePath $exe -ArgumentList "-NoProfile -STA -ExecutionPolicy Bypass -WindowStyle Hidden -EncodedCommand $enc" -WindowStyle Hidden -ErrorAction Stop | Out-Null
+    } catch {
+        # Secours : ouverture simple (éventuellement derrière)
+        try { if ($select) { Start-Process explorer.exe -ArgumentList ('/select,"' + $select + '"') } else { Start-Process explorer.exe -ArgumentList ('"' + $dir + '"') } }
+        catch { Write-LogOnce 'ouverture de l''explorateur' $_ }
+    }
+}
+
 function Restart-Self {
     $exe = (Get-Process -Id $PID).Path
     $a = "-NoProfile -ExecutionPolicy Bypass -File `"$SelfPath`" silencieux"
@@ -5945,10 +6060,14 @@ function Update-LibScan {
     if ($script:lib.root -ne $root) { $script:lib.root = $root; $script:lib.want = $true }   # dossier MP3 changé dans les paramètres
     if ($script:lib.want -or ((Get-Date) - $script:lib.last).TotalSeconds -ge 90) { Start-LibScan }
 }
+# Tri « naturel » comme l'explorateur Windows : 9 avant 10
+function Get-NaturalKey([string]$t) { return [regex]::Replace($t.ToLower(), '\d+', { param($m) $m.Value.PadLeft(10, '0') }) }
 function Add-LibEntries($res) {
         $known = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
         foreach ($h in $history) { [void]$known.Add((Get-HistPath $h)) }
         $n = 0
+        # Les nouveaux morceaux arrivent en haut de la bibliothèque, dans l'ordre des fichiers (01, 02, 03…)
+        $res = @($res | Where-Object { $_.path } | Sort-Object { Get-NaturalKey $_.path })
         foreach ($r in $res) {
             if (-not $r.path -or $known.Contains($r.path) -or -not (Test-Path -LiteralPath $r.path)) { continue }
             $fi = Get-Item -LiteralPath $r.path; $fn = Get-NameFromFile $r.path
@@ -5961,7 +6080,7 @@ function Add-LibEntries($res) {
                 srcAbr = 0; srcCodec = ''; thumb = $(if ($r.cover) { "/pochette/$($r.cover)" } else { '' }); normalized = $false; trimmed = $false; cleaned = $false
                 chapters = $null; date = $fi.LastWriteTime.ToString('dd/MM/yyyy HH:mm'); local = $true
             }
-            [void]$history.Insert(0, $h); [void]$known.Add($fi.FullName); $n++
+            [void]$history.Insert($n, $h); [void]$known.Add($fi.FullName); $n++
         }
         if ($n) { Save-History }
         return $n
@@ -5972,7 +6091,7 @@ $script:fimp = @{ status = 'vide'; n = 0; dir = ''; name = ''; total = 0; ids = 
 function Start-FolderImport([string]$dir) {
     if (-not $dir -or -not (Test-Path -LiteralPath $dir -PathType Container)) { return 'Dossier introuvable' }
     if ($script:fimp.job) { return 'Un dossier est déjà en cours de lecture' }
-    $files = @(Get-ChildItem -LiteralPath $dir -File -Recurse -ErrorAction SilentlyContinue | Where-Object { $LibExt -contains $_.Extension.ToLower() -and $_.Name -notmatch ' \((Voix|Instrumental)\)\.mp3$' -and -not $_.Name.StartsWith('.') } | Sort-Object FullName | Select-Object -First 500)
+    $files = @(Get-ChildItem -LiteralPath $dir -File -Recurse -ErrorAction SilentlyContinue | Where-Object { $LibExt -contains $_.Extension.ToLower() -and $_.Name -notmatch ' \((Voix|Instrumental)\)\.mp3$' -and -not $_.Name.StartsWith('.') } | Sort-Object { Get-NaturalKey $_.FullName } | Select-Object -First 500)
     if (-not $files.Count) { return 'Aucun morceau (MP3, M4A, WAV, FLAC…) dans ce dossier' }
     $known = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
     foreach ($h in $history) { [void]$known.Add((Get-HistPath $h)) }
@@ -6907,7 +7026,7 @@ function Get-State {
             voix = [bool]($_.voix -and (Test-Path -LiteralPath $_.voix))
             instru = [bool]($_.instru -and (Test-Path -LiteralPath $_.instru))
             sep = $(if ($sq = Find-Sep $_.id) { @{ status = $sq.status; progress = $sq.progress; error = $sq.error } } else { $null })
-            chapters = $_.chapters; fromMix = $_.fromMix; part = $_.part; local = [bool]$_.local
+            chapters = $_.chapters; fromMix = $_.fromMix; part = $_.part; local = [bool]$_.local; file = $_.file
             outside = [bool]($_.local -and -not ([string]$_.path).StartsWith($outPfx, [StringComparison]::OrdinalIgnoreCase))
             splitDir = $(if ($_.splitDir -and (Test-Path -LiteralPath $_.splitDir)) { $_.splitDir } else { '' })
             split = $(if ($sp = Find-Split $_.id) { @{ status = $sp.status; progress = $sp.progress; done = $sp.done; total = $sp.total; error = $sp.error } } else { $null })
@@ -7054,7 +7173,7 @@ function Invoke-Request($ctx) {
         }
         '/api/reveal'  {
             $h = Find-Hist $id
-            if ($h) { $p = Get-HistPath $h; if (Test-Path -LiteralPath $p) { Start-Process explorer.exe -ArgumentList "/select,`"$p`"" } }
+            if ($h) { $p = Get-HistPath $h; if (Test-Path -LiteralPath $p) { Open-Explorer '' $p } }
         }
         '/api/delete'  {
             $h = Find-Hist $id
@@ -7119,7 +7238,7 @@ function Invoke-Request($ctx) {
             if ($body.more -and $script:search.q -eq ([string]$body.q).Trim()) { $n = [math]::Min(40, [int]$script:search.count + 8) }
             Start-Search ([string]$body.q) $n
         }
-        '/api/folder'  { Start-Process explorer.exe -ArgumentList "`"$(Get-Out)`"" }
+        '/api/folder'  { Open-Explorer (Get-Out) '' }
         '/api/settings' {
             if ($body.cookies -eq 'firefox' -or $body.cookies -eq 'aucun') { $script:settings.cookies = [string]$body.cookies }
             if (@('auto', '192', '320') -contains [string]$body.quality) { $script:settings.quality = [string]$body.quality }
@@ -7255,14 +7374,14 @@ function Invoke-Request($ctx) {
         '/api/mxuserdir' {
             $ud = Get-UserSoundsDir
             if (-not (Test-Path -LiteralPath $ud)) { [void](New-Item -ItemType Directory -Path $ud -Force) }
-            Start-Process explorer.exe -ArgumentList ('"' + $ud + '"')
+            Open-Explorer $ud ''
         }
         '/api/mxrender' {
             $err = Start-MxRender $body.plan ([bool]$body.preview)
             if ($err) { Send-Json $ctx @{ error = $err }; return }
         }
         '/api/mxcancel' { if ($script:mxRun) { try { $script:mxRun.proc.Kill() } catch {}; $script:mxRun = $null }; $script:mx = @{ status = 'vide'; n = [int]$script:mx.n } }
-        '/api/mxreveal' { if ($script:mx.out -and (Test-Path -LiteralPath $script:mx.out)) { Start-Process explorer.exe -ArgumentList ('/select,"' + $script:mx.out + '"') } }
+        '/api/mxreveal' { if ($script:mx.out -and (Test-Path -LiteralPath $script:mx.out)) { Open-Explorer '' $script:mx.out } }
         '/api/setup'   { if (-not ($script:setupJob -and $script:setupJob.State -eq 'Running')) { Start-Setup } }
         '/api/bye'     { $script:byeAt = Get-Date; Send $ctx 200 '{}' 'application/json'; return }
         default        { Send $ctx 404 '{}' 'application/json'; return }
