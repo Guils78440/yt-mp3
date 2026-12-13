@@ -1,3 +1,4 @@
-- Préparation de la soirée : avant de démarrer l’Auto-DJ (ou un dossier), les morceaux pas encore analysés le sont d’abord, avec une barre de progression et un bouton « Lancer sans attendre »
-- Formes d’onde gardées sur le PC : un morceau déjà analysé arrive sur la platine instantanément, sans relire le fichier, même pendant que l’autre joue
-- La copie pour le scratch se prépare seulement quand rien ne joue ou quand tu touches le disque : plus aucun travail lourd pendant la lecture
+- Smart Mix : à chaque changement de morceau, l’Auto-DJ choisit tout seul le bon enchaînement selon le tempo, la tonalité et l’énergie des deux titres : fondu long calé (tonalités compatibles), fondu court calé avec filtre (tonalités éloignées), montée rapide (l’énergie grimpe) ou écho de sortie (tempos trop différents pour être calés)
+- Le départ de l’enchaînement se fait sur une phrase musicale, juste avant la vraie fin du morceau (le silence et la fin du fondu ne sont plus joués)
+- Le copilote annonce ce que Smart Mix va faire, et le bouton « Smart Mix » (à côté de « Enchaîner ») permet de revenir aux réglages manuels 4/8/16 s et Calé
+- Télécommande sur téléphone : si le pare-feu de Windows bloque la connexion (page blanche puis « le serveur ne répondait plus »), la fenêtre Téléphone le signale et un bouton l’autorise en un clic, uniquement pour les appareils du réseau de la maison

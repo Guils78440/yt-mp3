@@ -4,7 +4,7 @@
 # =====================================================================
 
 $ErrorActionPreference = 'Stop'
-$AppVersion = '4.6.0'   # à incrémenter à chaque évolution (voir CHANGELOG dans l'interface)
+$AppVersion = '4.7.0'   # à incrémenter à chaque évolution (voir CHANGELOG dans l'interface)
 # Dossier de l'application : celui du script (version installée) ou celui du .bat (version portable)
 $Root = $PSScriptRoot
 if ($env:YTMP3_DIR) { $Root = $env:YTMP3_DIR.TrimEnd('\', '/') }
@@ -606,6 +606,8 @@ kbd{font:600 11.5px "Segoe UI",system-ui;background:var(--panel2);border:1px sol
 .telqr .u{font-size:12.5px;color:var(--muted);line-height:1.5}.telqr .u code{word-break:break-all;color:var(--text)}
 .telqr .u b{color:var(--text);font-size:13.5px}
 .telst{margin-top:12px;font-size:13px}.telst.on{color:var(--ok)}
+.telfw{margin-top:12px;padding:12px 14px;border-radius:10px;background:rgba(245,158,11,.1);border:1px solid rgba(245,158,11,.35);display:flex;flex-direction:column;gap:8px;font-size:13px;line-height:1.45}
+.telfw b{color:#fbbf24}.telfw .go{align-self:flex-start}.telfw small{color:var(--muted)}.telfw.ok{background:transparent;border-color:var(--line);color:var(--muted)}
 .mxgrid{display:grid;grid-template-columns:1fr 420px;gap:20px;align-items:start}
 @media (max-width:980px){.mxgrid{grid-template-columns:1fr}}
 .mxside .card{margin-bottom:14px}.mxside p{font-size:13px}
@@ -815,6 +817,9 @@ kbd{font-size:11px;background:rgba(255,255,255,.06);border:1px solid rgba(255,25
 .setprep .pb{height:6px;border-radius:3px;background:rgba(255,255,255,.08);margin:9px 0 8px;overflow:hidden}.setprep .pb i{display:block;height:100%;width:0;background:var(--a1);transition:width .3s}
 .setprep .pa{display:flex;gap:14px}.setprep .pa .lnk{font-size:12.5px}
 #autodj.prep{opacity:.75}
+#smartbtn.on{background:linear-gradient(135deg,#ec4899,#8b5cf6);color:#fff;border-color:transparent}
+.smartoff{opacity:.4}
+.smartl{display:block;margin-top:6px;color:#e9d5ff}.smartl svg{width:13px;height:13px;vertical-align:-2px;margin-right:5px;color:#c084fc}
 .askov{z-index:40}.askov .box{animation:askin .16s ease-out}
 @keyframes askin{from{transform:translateY(8px) scale(.98);opacity:0}to{transform:none;opacity:1}}
 #askbox .dlg-ic.warn{background:linear-gradient(135deg,#ff6b6b,#e5484d);box-shadow:0 8px 24px #e5484d40}
@@ -947,6 +952,7 @@ kbd{font-size:11px;background:rgba(255,255,255,.06);border:1px solid rgba(255,25
       <div class="xf"><b>A</b><input type="range" id="xf" min="0" max="1000" value="500" title="Crossfader (double-clic : centre)"><b>B</b></div>
       <div class="mixctl">
         <button class="go sm" id="automix" title="Espace"></button>
+        <button class="btn-ghost recb" id="smartbtn" title="Smart Mix : pour chaque enchaînement (Auto-DJ, bouton Enchaîner, copilote), le type et la durée sont choisis selon le tempo, la tonalité et l'énergie des deux morceaux"></button>
         <div class="seg mini" id="mixlen" title="Durée de l'enchaînement">
           <button type="button" data-l="4">4 s</button><button type="button" data-l="8">8 s</button><button type="button" data-l="16">16 s</button>
         </div>
@@ -1459,6 +1465,7 @@ document.addEventListener('drop', e => { e.preventDefault(); add(e.dataTransfer.
 
 /* --- Journal des versions : ajouter une entrée en tête à chaque évolution --- */
 const CHANGELOG = [
+  ['4.7', '13/12/2026', ['Smart Mix : à chaque changement de morceau, l’Auto-DJ choisit tout seul le bon enchaînement selon le tempo, la tonalité et l’énergie des deux titres : fondu long calé (tonalités compatibles), fondu court calé avec filtre (tonalités éloignées), montée rapide (l’énergie grimpe) ou écho de sortie (tempos trop différents pour être calés)', 'Le départ de l’enchaînement se fait sur une phrase musicale, juste avant la vraie fin du morceau (le silence et la fin du fondu ne sont plus joués)', 'Le copilote annonce ce que Smart Mix va faire, et le bouton « Smart Mix » (à côté de « Enchaîner ») permet de revenir aux réglages manuels 4/8/16 s et Calé', 'Télécommande sur téléphone : si le pare-feu de Windows bloque la connexion (page blanche puis « le serveur ne répondait plus »), la fenêtre Téléphone le signale et un bouton l’autorise en un clic, uniquement pour les appareils du réseau de la maison']],
   ['4.6', '13/12/2026', ['Préparation de la soirée : avant de démarrer l’Auto-DJ (ou un dossier), les morceaux pas encore analysés le sont d’abord, avec une barre de progression et un bouton « Lancer sans attendre »', 'Formes d’onde gardées sur le PC : un morceau déjà analysé arrive sur la platine instantanément, sans relire le fichier, même pendant que l’autre joue', 'La copie pour le scratch se prépare seulement quand rien ne joue ou quand tu touches le disque : plus aucun travail lourd pendant la lecture']],
   ['4.5.2', '13/12/2026', ['Mix plus fluide sur les PC modestes : chaque morceau chargé n’est plus téléchargé et décodé qu’une fois (au lieu de deux), et les calculs (forme d’onde, tempo, tonalité) se font en arrière-plan sans bloquer la fenêtre', 'Correction : l’analyse de fond de la bibliothèque se met en pause pendant que les platines jouent et pendant l’Auto-DJ (elle continuait avant, et faisait ramer la lecture)']],
   ['4.5.1', '13/12/2026', ['Correction : les morceaux trouvés dans un dossier gardent l’ordre des fichiers (01, 02, 03…) au lieu d’arriver à l’envers', 'Liste de soirée : bouton « Trier » avec 4 choix : dans l’ordre des fichiers (01, 02, 03…), aléatoire, alphabétique ou par tempo', 'Les questions de confirmation (supprimer, vider une liste, dossier pour l’Auto-DJ…) s’affichent dans une fenêtre aux couleurs de l’appli au lieu de la fenêtre blanche du navigateur ; pour un dossier : « Remplacer la liste », « Ajouter à la suite » ou « Annuler »', '« Dossier MP3 », « Afficher dans le dossier » et les autres boutons qui ouvrent l’explorateur : la fenêtre s’ouvre maintenant au premier plan, devant YT MP3']],
@@ -2864,7 +2871,7 @@ function djLoopSize(d, z){
 
 /* ---------- Enchaînement automatique : le crossfader glisse vers l'autre platine ---------- */
 function djStopMix(){
-  if (DJ.mix) { clearInterval(DJ.mix.timer); clearTimeout(DJ.mix.wait); DJ.mix = null; }
+  if (DJ.mix) { clearInterval(DJ.mix.timer); clearTimeout(DJ.mix.wait); const r = DJ.mix.restore; DJ.mix = null; if (r) r(); }
   DJ.d.forEach(d => { if (d.bassCut) { d.bassCut = false; djApply(d); } });
   djMixBtn();
 }
@@ -2890,21 +2897,83 @@ function djBeatBtn(){
   b.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 12h2l2-6 3 12 3-9 2 3h4"/></svg><span>Calé ${DJ.beatmix ? 'oui' : 'non'}</span>`;
   b.classList.toggle('on', DJ.beatmix);
 }
-function djAutoMix(){
+/* ---------- Smart Mix : le type d'enchaînement est choisi pour chaque paire de morceaux ----------
+   tempo (calable ou non), tonalités (compatibles ou non), énergie (qui monte, qui descend) */
+DJ.smart = LSJ.get('smartmix', true);
+function djTempoGap(a, b){
+  if (!a.bpm || !b.bpm) return null;
+  let r = b.bpm / a.bpm; [2, 0.5].forEach(m => { if (Math.abs(r * m - 1) < Math.abs(r - 1)) r *= m; });
+  return Math.abs(r - 1) * 100;
+}
+function djSmartPlan(a, b){
+  const gap = djTempoGap(a, b);
+  const kOk = a.key && b.key && a.key.cam && b.key.cam ? djKeyOk(a.key, b.key) : null;
+  const ea = (djInfo(a.id) || {}).e, eb = (djInfo(b.id) || {}).e, de = ea && eb ? eb - ea : 0;
+  const ks = a.key && b.key && a.key.cam && b.key.cam ? `${a.key.cam} → ${b.key.cam}` : '';
+  if (gap === null) return { type: 'echo', label: 'Écho de sortie', why: 'tempo pas encore connu', bars: 0 };
+  if (gap > 8) return { type: 'echo', label: 'Écho de sortie', why: `tempos trop éloignés pour être calés (${fr1(gap)} %)`, bars: 0 };
+  if (de >= 3) return { type: 'drop', label: 'Montée rapide', why: `l’énergie monte (${ea} → ${eb}/10)`, bars: 2, filterOut: true };
+  if (kOk === false) return { type: 'short', label: 'Fondu court calé', why: `tonalités éloignées (${ks})`, bars: 4, filterOut: true };
+  if (kOk === true && gap <= 4 && Math.abs(de) <= 2) return { type: 'long', label: 'Fondu long calé', why: `tempos proches et tonalités compatibles (${ks})`, bars: 16 };
+  if (de <= -3) return { type: 'blend', label: 'Fondu calé en douceur', why: `l’énergie redescend (${ea} → ${eb}/10)`, bars: 16, filterOut: true };
+  return { type: 'blend', label: 'Fondu calé', why: kOk === true ? `tonalités compatibles (${ks}), ${fr1(gap)} % d’écart de tempo` : `${fr1(gap)} % d’écart de tempo`, bars: 8 };
+}
+// Morceau court : l'enchaînement ne prend jamais plus d'un tiers du morceau qui part
+function djFitPlan(a, plan){
+  if (!plan.bars || !a.bpm || !a.el.duration) return plan;
+  const bar = 4 * 60 / a.bpm, max = Math.max(4, (a.el.duration - (a.b0 || 0)) / 3);
+  let bars = plan.bars; while (bars > 1 && bars * bar > max) bars /= 2;
+  return bars === plan.bars ? plan : Object.assign({}, plan, { bars });
+}
+// Fin réelle de la musique de A (sans le silence ni la fin du fondu), puis départ de l'enchaînement sur une phrase de 8 mesures
+function djMixOutTime(a, plan){
+  const dur = a.el.duration || 0; let end = dur;
+  if (a.zp && a.zp.all && a.zp.all.length > 400) {
+    const all = a.zp.all, fps = a.zp.fps, n = all.length, w = Math.max(10, Math.round(fps));
+    const sm = []; for (let i = 0; i < n; i += 7) sm.push(all[i]); sm.sort((x, y) => x - y);
+    const thr = (sm[Math.floor(sm.length / 2)] || 0) * 0.35, lim = Math.max(n * 0.5, n - 40 * fps);   // au plus 40 s de fin coupée
+    let sum = 0; for (let i = n - w; i < n; i++) sum += all[i];
+    let i = n - 1;
+    while (i - w > lim && sum / w < thr) { sum += all[i - w] - all[i]; i--; }
+    end = Math.min(dur, (i + 1) / fps);
+  }
+  const beat = a.bpm ? 60 / a.bpm : 0.5;
+  const lenS = plan.type === 'echo' ? beat : plan.bars * 4 * beat;
+  let at = end - lenS;
+  if (a.bpm) {
+    const b = (at - a.b0) / beat, phrase = Math.floor(b / 32) * 32, bar = Math.floor(b / 4) * 4;
+    at = a.b0 + (b - phrase <= 16 ? phrase : bar) * beat;
+  }
+  return Math.max(at, Math.min(dur - lenS, (a.el.currentTime || 0) + 2));
+}
+function djAutoMix(planArg){
   if (DJ.mix) { djStopMix(); return; }
   const to = djMixTarget(), from = 1 - to, dt = DJ.d[to], df = DJ.d[from];
   if (!dt.id) { toast(`Charge d'abord un morceau sur la platine ${dt.L}`, 'err'); return; }
   djCtx(); djPauseMain();
-  const calé = DJ.beatmix && df.id && !df.el.paused && dt.bpm && df.bpm && djTempoOk(dt, df);
-  if (DJ.beatmix && df.id && !df.el.paused && dt.bpm && df.bpm && !calé) toast('Tempos trop éloignés (plus de 8 %) : enchaînement simple', 'err');
-  let ms = DJ.len * 1000, delay = 0, bar = 0;
+  const fromOn = !!(df.id && !df.el.paused);
+  const plan = (planArg && planArg.why) ? planArg : (DJ.smart && fromOn ? djFitPlan(df, djSmartPlan(df, dt)) : null);
+  const echo = !!(plan && plan.type === 'echo' && fromOn);
+  const calé = (plan ? !echo : DJ.beatmix) && fromOn && dt.bpm && df.bpm && djTempoOk(dt, df);
+  if (!plan && DJ.beatmix && fromOn && dt.bpm && df.bpm && !calé) toast('Tempos trop éloignés (plus de 8 %) : enchaînement simple', 'err');
+  if (plan && fromOn) toast(`Smart Mix : ${plan.label} (${plan.why})`);
+  let ms = (echo ? 2.2 : DJ.len) * 1000, delay = 0, bar = 0;
+  if (echo) {
+    // Écho de sortie : départ sur le prochain premier temps de mesure de A (si son tempo est connu)
+    if (df.bpm) { const rf = df.el.playbackRate || 1, bp = djBeatPos(df, df.el.currentTime); let nb = Math.ceil(bp / 4 - 1e-6) * 4; if ((nb - bp) * 60 / (df.bpm * rf) < 0.08) nb += 4; delay = (nb - bp) * 60 / (df.bpm * rf) * 1000; }
+    if (dt.el.paused && dt.el.currentTime < 0.05) dt.el.currentTime = startPoint(dt);
+  }
   if (calé) {
     // 1. Même tempo que le morceau en cours
     djSyncOn(dt, true);
     const rf = df.el.playbackRate || 1;
     bar = 4 * 60 / (df.bpm * rf);                                  // durée réelle d'une mesure (4 temps)
     // 2. Durée de l'enchaînement arrondie à un nombre entier de mesures
-    ms = Math.max(1, Math.round(DJ.len / bar)) * bar * 1000;
+    ms = (plan ? plan.bars : Math.max(1, Math.round(DJ.len / bar))) * bar * 1000;
+    if (plan) {   // jamais plus long que ce qui reste du morceau A
+      const left = (df.el.duration - df.el.currentTime) / (df.el.playbackRate || 1);
+      while (ms > bar * 1000 && ms / 1000 > left - 0.5) ms /= 2;
+    }
     // 3. Départ sur le prochain premier temps de mesure du morceau en cours
     const bp = djBeatPos(df, df.el.currentTime);
     let nextBar = Math.ceil(bp / 4 - 1e-6) * 4;
@@ -2916,6 +2985,32 @@ function djAutoMix(){
       dt.el.currentTime = c < 0.05 ? startPoint(dt) : djQuant(dt, c);
       dt.bassCut = true; djApply(dt);
     }
+  }
+  const filt0 = df.filt, echo0 = df.echo;
+  const restore = () => { if (df.filt !== filt0 || df.echo !== echo0) { df.filt = filt0; df.echo = echo0; djApply(df); } };
+  if (echo) {
+    const run = () => {
+      if (!DJ.mix) return;
+      DJ.mix.waiting = false;
+      const beat = df.bpm ? 60 / (df.bpm * (df.el.playbackRate || 1)) : 0.5;
+      df.echo = 0.85; djApply(df);   // l'écho se lance sur le temps…
+      DJ.mix.wait = setTimeout(() => {
+        if (!DJ.mix) return;
+        df.el.pause();                // …le morceau A s'arrête, seul son écho continue
+        if (dt.el.paused) dt.el.play().catch(() => {});
+        // B entre vite (courbe rapide au début), la traîne d'écho de A s'éteint en même temps
+        const x0 = DJ.xf, x1 = to ? 1 : 0, t0 = performance.now();
+        DJ.mix.timer = setInterval(() => {
+          const k = Math.min(1, (performance.now() - t0) / ms), e = 1 - Math.pow(1 - k, 3);
+          DJ.xf = x0 + (x1 - x0) * e; $('#xf').value = Math.round(DJ.xf * 1000); djApplyXf();
+          if (k >= 1) djStopMix();
+        }, 25);
+        djMixBtn();
+      }, beat * 1000);
+    };
+    DJ.mix = { waiting: delay > 0, timer: null, wait: delay > 0 ? setTimeout(run, delay - 30) : null, calé: false, ms, bar, plan, restore };
+    if (!delay) run(); else djMixBtn();
+    return;
   }
   const run = () => {
     if (!DJ.mix) return;
@@ -2929,11 +3024,13 @@ function djAutoMix(){
       DJ.xf = x0 + (x1 - x0) * k; $('#xf').value = Math.round(DJ.xf * 1000); djApplyXf();
       // 4. Échange des basses à mi-parcours (sur une mesure) : jamais deux grosses caisses en même temps
       if (!swapped && k >= 0.5) { swapped = true; dt.bassCut = false; df.bassCut = true; djApply(dt); djApply(df); }
+      // Smart Mix : le morceau qui part s'éclaircit (filtre passe-haut) pour laisser la place
+      if (plan && plan.filterOut) { const f = Math.round(filt0 + (60 - filt0) * Math.min(1, k * 1.25)); if (f !== df.filt) { df.filt = f; djApply(df); } }
       if (k >= 1) { df.el.pause(); djStopMix(); }
     }, 25);
     djMixBtn();
   };
-  DJ.mix = { waiting: delay > 0, timer: null, wait: delay > 0 ? setTimeout(run, delay - 30) : null, calé, ms, bar };
+  DJ.mix = { waiting: delay > 0, timer: null, wait: delay > 0 ? setTimeout(run, delay - 30) : null, calé, ms, bar, plan, restore };
   if (!delay) run(); else djMixBtn();
 }
 
@@ -3118,7 +3215,15 @@ function djRecToggle(){
 });
 $('#xf').oninput = e => { djStopMix(); DJ.xf = e.target.value / 1000; djApplyXf(); djMixBtn(); };
 $('#xf').ondblclick = () => { djStopMix(); DJ.xf = 0.5; $('#xf').value = 500; djApplyXf(); djMixBtn(); };
-$('#automix').onclick = djAutoMix;
+$('#automix').onclick = () => djAutoMix();
+function djSmartBtn(){
+  const b = $('#smartbtn'); if (!b) return;
+  b.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg><span>Smart Mix${DJ.smart ? '' : ' non'}</span>`;
+  b.classList.toggle('on', DJ.smart);
+  ['#mixlen', '#beatmix'].forEach(q => { const e = $(q); if (e) { e.classList.toggle('smartoff', DJ.smart); e.title = DJ.smart ? 'Réglé tout seul par Smart Mix (désactive Smart Mix pour choisir toi-même)' : (q === '#mixlen' ? 'Durée de l\'enchaînement' : 'Enchaînement calé : même tempo, départ sur la mesure, échange des basses'); } });
+}
+$('#smartbtn').onclick = () => { DJ.smart = !DJ.smart; LSJ.set('smartmix', DJ.smart); djSmartBtn(); cpmKey = ''; toast(DJ.smart ? 'Smart Mix activé : chaque enchaînement est choisi selon le tempo, la tonalité et l’énergie' : 'Smart Mix désactivé : durée et calage réglés à la main'); };
+djSmartBtn();
 $('#beatmix').onclick = () => { DJ.beatmix = !DJ.beatmix; LSJ.set('beatmix', DJ.beatmix); djBeatBtn(); toast(DJ.beatmix ? 'Enchaînement calé sur le rythme activé' : 'Enchaînement simple (fondu sans calage)'); };
 djBeatBtn();
 $('#recbtn').onclick = djRecToggle;
@@ -3306,6 +3411,17 @@ function autoTick(){
     cur.el.playbackRate = cur.rate * cur.nudge; djSetTempoUI(cur);
   }
   const remain = (cur.el.duration - cur.el.currentTime) / (cur.el.playbackRate || 1);
+  if (DJ.smart && cur.el.duration && nxt.id === nextId && nxt.el.readyState >= 2) {
+    // Smart Mix : type d'enchaînement choisi pour cette paire, départ calé sur une phrase avant la vraie fin du morceau
+    const sk = [cur.id, nxt.id, cur.bpm, nxt.bpm, cur.zp ? 1 : 0].join('|');
+    if (!DJ.smartAt || DJ.smartAt.key !== sk) { const plan = djFitPlan(cur, djSmartPlan(cur, nxt)); DJ.smartAt = { key: sk, plan, at: djMixOutTime(cur, plan) }; }
+    if (cur.el.currentTime >= DJ.smartAt.at - 0.6 * (cur.el.playbackRate || 1) || remain <= 3) {
+      nxt.loop = null;
+      nxt.el.currentTime = startPoint(nxt);
+      djAutoMix(DJ.smartAt.plan);
+    }
+    return;
+  }
   const barS = cur.bpm ? 4 * 60 / (cur.bpm * (cur.el.playbackRate || 1)) : 0;
   const need = (barS ? Math.max(1, Math.round(DJ.len / barS)) * barS + barS : DJ.len) + 1;   // durée + attente d'une mesure
   if (cur.el.duration && remain <= need && nxt.id === nextId && nxt.el.readyState >= 2) {
@@ -4388,12 +4504,24 @@ async function telRender(){
   const u = (r.urls || [])[0];
   if (!u) { $('#telbox').innerHTML = `<p class="st err" style="white-space:normal;margin-top:12px">Ce PC n'est connecté à aucun réseau : branche-le au Wi-Fi ou à la box.</p>`; return; }
   $('#telbox').innerHTML = `<div class="telqr"><div class="qr" id="telqr">Chargement du QR code…</div><div class="u"><b>Scanne ce QR code avec l'appareil photo du téléphone.</b><br><br>Ou tape cette adresse dans son navigateur :<br><code>${esc(u)}</code>${(r.urls || []).length > 1 ? `<br><br>Autres adresses possibles :<br><code>${r.urls.slice(1).map(esc).join('<br>')}</code>` : ''}</div></div>
-    <div class="telst ${r.phone ? 'on' : ''}">${r.phone ? '✓ Téléphone connecté' : 'En attente du téléphone… La première fois, Windows peut demander d’autoriser l’accès au réseau : coche « Réseaux privés » et accepte.'}</div>`;
+    <div class="telst ${r.phone ? 'on' : ''}">${r.phone ? '✓ Téléphone connecté' : 'En attente du téléphone…'}</div>${r.phone ? '' : telFwHtml(r.fw || {})}`;
   if (await telLoadQr()) { try { const q = qrcode(0, 'M'); q.addData(u); q.make(); $('#telqr').innerHTML = q.createSvgTag({ cellSize: 4, margin: 0, scalable: true }); } catch {} }
   else $('#telqr').textContent = 'QR code indisponible : tape l’adresse à droite.';
 }
-async function telRefresh(){ try { telInfo = (await api('/api/remoteinfo', {})).remote; telRender(); } catch {} }
-$('#telbtn').onclick = () => { $('#teldlg').classList.add('show'); telRefresh(); };
+// Pare-feu Windows : c'est lui qui bloque le téléphone quand la page ne s'ouvre pas (« le serveur ne répondait plus »)
+function telFwHtml(f){
+  if (f.st === 'bloque') return `<div class="telfw"><b>La page ne s’ouvre pas sur le téléphone ?</b><span>Le pare-feu de Windows bloque la connexion${/Public/.test(f.prof || '') ? ' (ton Wi-Fi est classé « réseau public » sur ce PC)' : ''}${f.blk ? ', et PowerShell a été refusé une fois' : ''}. Un clic suffit pour autoriser la télécommande, uniquement pour les appareils de ta maison.</span><button class="go sm" id="telfwb">Autoriser le téléphone dans le pare-feu</button><small>Windows va demander « Voulez-vous autoriser cette application à apporter des modifications ? » : réponds <b>Oui</b>.</small></div>`;
+  if (f.st === 'verif') return `<div class="telfw ok"><span>Vérification du pare-feu Windows…</span></div>`;
+  if (f.st === 'ok') return `<div class="telfw ok"><span>✓ Pare-feu Windows : télécommande autorisée. Si la page ne s’ouvre toujours pas : vérifie que le téléphone n’est pas sur le Wi-Fi « invité » de la box, et qu’un antivirus (Norton, Avast, Kaspersky…) n’a pas son propre pare-feu.</span></div>`;
+  return '';
+}
+$('#telbox').addEventListener('click', async e => {
+  if (!e.target.closest('#telfwb')) return;
+  e.target.closest('#telfwb').disabled = true; toast('Réponds « Oui » à la question de Windows…');
+  try { const r = await api('/api/remotefw', {}); telInfo = r.remote; telRender(); if (r.error) toast(r.error, 'err'); } catch (err) { toast(err.message, 'err'); }
+});
+async function telRefresh(fw){ try { telInfo = (await api('/api/remoteinfo', fw ? { fw: true } : {})).remote; telRender(); } catch {} }
+$('#telbtn').onclick = () => { $('#teldlg').classList.add('show'); telRefresh(true); };
 $('#telclose').onclick = () => $('#teldlg').classList.remove('show');
 $('#telopt').onclick = async () => { try { telInfo = (await api('/api/remoteset', { on: !(telInfo && telInfo.on) })).remote; telRender(); } catch(err){ toast(err.message, 'err'); } };
 $('#telnew').onclick = async () => { if (!(await askYes('Créer un nouveau lien secret ?', 'L’ancien lien ne marchera plus : le téléphone devra rescanner le QR code.', 'Créer un nouveau lien'))) return; try { telInfo = (await api('/api/remotenewkey', {})).remote; telRender(); } catch {} };
@@ -4784,7 +4912,7 @@ function cpMixRender(){
   const SP = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/></svg>';
   const on = DJ.d.filter(d => d.id && !d.el.paused);
   let html, key;
-  if (DJ.mix) { key = 'mix'; html = `<b class="h">${SP}Copilote</b><span>Enchaînement en cours.</span>`; }
+  if (DJ.mix) { const pl = DJ.mix.plan; key = 'mix' + (pl ? pl.type : ''); html = `<b class="h">${SP}Copilote</b><span>${pl ? `Smart Mix en cours : <b>${pl.label}</b> (${esc(pl.why)}).` : 'Enchaînement en cours.'}</span>`; }
   else if (on.length !== 1) { key = 'idle' + on.length; html = `<b class="h">${SP}Copilote</b><span>${on.length ? 'Les deux platines jouent.' : 'Lance un morceau : je te proposerai la suite et le bon type d’enchaînement.'}</span>`; }
   else {
     const d = on[0], o = DJ.d[1 - d.i], x = byId(d.id);
@@ -4792,11 +4920,12 @@ function cpMixRender(){
       const y = byId(o.id), ok = d.bpm && o.bpm;
       let r = ok ? o.bpm / d.bpm : 1; [2, 0.5].forEach(k => { if (Math.abs(r * k - 1) < Math.abs(r - 1)) r *= k; });
       const gap = Math.abs(r - 1) * 100, kOk = d.key && o.key && d.key.cam && o.key.cam ? djKeyOk(d.key, o.key) : null;
-      key = ['pair', d.id, o.id, Math.round(gap * 10), kOk].join();
+      const pl = DJ.smart && ok ? djFitPlan(d, djSmartPlan(d, o)) : null;
+      key = ['pair', d.id, o.id, Math.round(gap * 10), kOk, pl ? pl.type : '', DJ.auto].join();
       const txt = !ok ? `« ${esc(y ? y.title : '')} » est en cours d'analyse.`
         : gap <= 8 ? `« ${esc(y.title)} » s'enchaîne bien : ${fr1(gap)} % d'écart de tempo${kOk === true ? `, tonalités compatibles (${d.key.cam} vers ${o.key.cam})` : kOk === false ? `, mais tonalités éloignées (${d.key.cam} et ${o.key.cam}) : fais un enchaînement court` : ''}. Fondu calé conseillé.`
         : `« ${esc(y.title)} » a ${fr1(gap)} % d'écart de tempo avec la platine ${d.L} : le calage n'est pas possible, préfère une coupure ou un effet (frein, écho) avant de le lancer.`;
-      html = `<b class="h">${SP}Copilote</b><span>${txt}</span><div class="acts">${ok && gap <= 8 ? `<button class="pri" data-cpm="mix">Enchaîner vers ${o.L}</button>` : ''}<button data-cpm="other" data-deck="${o.i}" data-cur="${d.id}">Proposer autre chose</button></div>`;
+      html = `<b class="h">${SP}Copilote</b><span>${txt}${pl ? `<span class="smartl">${SP}Smart Mix fera : <b>${pl.label}</b>${pl.bars ? ` sur ${pl.bars} mesures` : ''}${DJ.auto ? ', calé sur une phrase juste avant la fin du morceau' : ''}.</span>` : ''}</span><div class="acts">${ok && (gap <= 8 || pl) ? `<button class="pri" data-cpm="mix">Enchaîner vers ${o.L}${pl ? ' (Smart)' : ''}</button>` : ''}<button data-cpm="other" data-deck="${o.i}" data-cur="${d.id}">Proposer autre chose</button></div>`;
     } else {
       // Prochain de la liste de soirée en tête, puis les meilleurs titres de la bibliothèque
       const i0 = SET.ids.indexOf(d.id), fromSet = i0 >= 0 ? SET.ids.slice(i0 + 1).find(id => !SET.played.has(id) && byId(id)) : SET.ids.find(id => !SET.played.has(id) && id !== d.id && byId(id));
@@ -5929,13 +6058,66 @@ function Start-Remote {
         try { $l = New-Object System.Net.Sockets.TcpListener([Net.IPAddress]::Any, $p); $l.Start(); $script:remL = $l; $script:remPort = $p; break } catch {}
     }
     if (-not $script:remL) { $script:remError = 'Aucun port libre pour la télécommande (8790 à 8799)'; Write-Log $script:remError }
-    else { Write-Log "Télécommande active sur le port $script:remPort" }
+    else { Write-Log "Télécommande active sur le port $script:remPort"; Start-FwCheck }
+}
+# Pare-feu Windows : sans règle, un réseau Wi-Fi classé « Public » (ou un « Annuler » sur la question de Windows)
+# bloque le téléphone sans aucun message : la page reste blanche puis « le serveur ne répondait plus »
+$script:fw = @{ st = ''; prof = ''; blk = 0; job = $null; t = [datetime]::MinValue; err = '' }
+$FwRule = 'YT MP3 (télécommande)'
+function Start-FwCheck([int]$wait = 0) {
+    if ($env:YTMP3_FWTEST) { $script:fw.st = $env:YTMP3_FWTEST; $script:fw.prof = 'Public'; $script:fw.t = Get-Date; return }
+    if (-not (Get-Command Get-NetFirewallRule -ErrorAction SilentlyContinue)) { $script:fw.st = 'na'; return }
+    if ($script:fw.job) { try { Remove-Job $script:fw.job -Force -ErrorAction SilentlyContinue } catch {} }
+    $script:fw.st = 'verif'; $script:fw.t = Get-Date
+    $exe = (Get-Process -Id $PID).Path
+    $script:fw.job = Start-Job -ArgumentList $FwRule, $exe, $wait -ScriptBlock {
+        param($name, $exe, $wait)
+        $end = (Get-Date).AddSeconds($wait)
+        do {
+            $ok = @(Get-NetFirewallRule -DisplayName $name -ErrorAction SilentlyContinue | Where-Object { $_.Enabled -eq 'True' -and $_.Action -eq 'Allow' }).Count -gt 0
+            $blk = @(Get-NetFirewallApplicationFilter -ErrorAction SilentlyContinue | Where-Object { $_.Program -and [Environment]::ExpandEnvironmentVariables($_.Program) -ieq $exe } | Get-NetFirewallRule -ErrorAction SilentlyContinue | Where-Object { $_.Enabled -eq 'True' -and $_.Direction -eq 'Inbound' -and $_.Action -eq 'Block' }).Count
+            if (($ok -and -not $blk) -or (Get-Date) -ge $end) { break }
+            Start-Sleep -Seconds 2
+        } while ($true)
+        $prof = (@(Get-NetConnectionProfile -ErrorAction SilentlyContinue | ForEach-Object { [string]$_.NetworkCategory }) | Select-Object -Unique) -join ', '
+        @{ ok = $ok; blk = $blk; prof = $prof }
+    }
+}
+function Update-FwCheck {
+    $j = $script:fw.job
+    if (-not $j -or $j.State -eq 'Running' -or $j.State -eq 'NotStarted') { return }
+    try { $r = @(Receive-Job $j -ErrorAction SilentlyContinue | Where-Object { $_ -is [hashtable] }) | Select-Object -Last 1 } catch { $r = $null }
+    try { Remove-Job $j -Force -ErrorAction SilentlyContinue } catch {}
+    $script:fw.job = $null; $script:fw.t = Get-Date
+    if ($r) { $script:fw.st = $(if ($r.ok -and -not $r.blk) { 'ok' } else { 'bloque' }); $script:fw.prof = [string]$r.prof; $script:fw.blk = [int]$r.blk }
+    else { $script:fw.st = 'na' }
+}
+function Open-Firewall {
+    if ($env:YTMP3_FWTEST) { $script:fw.st = 'ok'; return '' }
+    if (-not (Get-Command Get-NetFirewallRule -ErrorAction SilentlyContinue)) { return 'Pare-feu Windows introuvable sur ce PC' }
+    $exe = (Get-Process -Id $PID).Path
+    $n = $FwRule.Replace("'", "''"); $e = $exe.Replace("'", "''")
+    # Règle limitée aux ports de la télécommande et aux appareils du réseau local (la box, le Wi-Fi de la maison)
+    $cmd = @"
+`$n = '$n'; `$exe = '$e'
+Get-NetFirewallRule -DisplayName `$n -ErrorAction SilentlyContinue | Remove-NetFirewallRule
+New-NetFirewallRule -DisplayName `$n -Description 'Télécommande YT MP3 : le téléphone du même Wi-Fi peut joindre ce PC (ports 8790 à 8799, réseau local seulement)' -Direction Inbound -Protocol TCP -LocalPort 8790-8799 -RemoteAddress LocalSubnet -Action Allow -Profile Any | Out-Null
+Get-NetFirewallApplicationFilter | Where-Object { `$_.Program -and [Environment]::ExpandEnvironmentVariables(`$_.Program) -ieq `$exe } | Get-NetFirewallRule | Where-Object { `$_.Direction -eq 'Inbound' -and `$_.Action -eq 'Block' } | Remove-NetFirewallRule
+"@
+    $b64 = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($cmd))
+    try { Start-Process -FilePath $exe -Verb RunAs -WindowStyle Hidden -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', $b64 -ErrorAction Stop | Out-Null }
+    catch { Write-LogOnce 'fwopen' $_; return 'Autorisation refusée : clique de nouveau et réponds « Oui » à la question de Windows' }
+    Write-Log 'Pare-feu : règle de la télécommande demandée'
+    Start-FwCheck 40
+    return ''
 }
 function Stop-Remote { if ($script:remL) { try { $script:remL.Stop() } catch {}; $script:remL = $null; $script:remPort = 0 } }
 function Get-RemoteInfo {
     $ips = @(Get-LanIps)
     $urls = @($ips | ForEach-Object { "http://$($_):$($script:remPort)/tel?k=$($script:settings.remoteKey)" })
-    return @{ on = [bool]$script:remL; urls = $urls; error = $script:remError; phone = [bool](((Get-Date) - $script:remPhone).TotalSeconds -lt 5) }
+    Update-FwCheck
+    return @{ on = [bool]$script:remL; urls = $urls; error = $script:remError; phone = [bool](((Get-Date) - $script:remPhone).TotalSeconds -lt 5); seen = ($script:remPhone -ne [datetime]::MinValue)
+        fw = @{ st = $script:fw.st; prof = $script:fw.prof; blk = $script:fw.blk } }
 }
 function Send-Raw($ctx, [string]$json) { Send $ctx 200 $json 'application/json; charset=utf-8' }
 function Invoke-Remote($ctx) {
@@ -7473,7 +7655,11 @@ function Invoke-Request($ctx) {
             if ($script:settings.remote) { Start-Remote } else { Stop-Remote }
             Send-Json $ctx @{ remote = (Get-RemoteInfo) }; return
         }
-        '/api/remoteinfo' { Send-Json $ctx @{ remote = (Get-RemoteInfo) }; return }
+        '/api/remoteinfo' {
+            if ($body.fw -and $script:remL -and -not $script:fw.job -and $script:fw.st -ne 'na' -and ((Get-Date) - $script:fw.t).TotalSeconds -gt 20) { Start-FwCheck }
+            Send-Json $ctx @{ remote = (Get-RemoteInfo) }; return
+        }
+        '/api/remotefw' { $e = Open-Firewall; Send-Json $ctx @{ error = $e; remote = (Get-RemoteInfo) }; return }
         '/api/remotenewkey' {
             $script:settings.remoteKey = ''; Stop-Remote; Start-Remote
             Send-Json $ctx @{ remote = (Get-RemoteInfo) }; return
