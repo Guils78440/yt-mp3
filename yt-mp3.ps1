@@ -4,7 +4,7 @@
 # =====================================================================
 
 $ErrorActionPreference = 'Stop'
-$AppVersion = '4.3.1'   # à incrémenter à chaque évolution (voir CHANGELOG dans l'interface)
+$AppVersion = '4.4.0'   # à incrémenter à chaque évolution (voir CHANGELOG dans l'interface)
 # Dossier de l'application : celui du script (version installée) ou celui du .bat (version portable)
 $Root = $PSScriptRoot
 if ($env:YTMP3_DIR) { $Root = $env:YTMP3_DIR.TrimEnd('\', '/') }
@@ -809,6 +809,9 @@ kbd{font-size:11px;background:rgba(255,255,255,.06);border:1px solid rgba(255,25
 .cpmix .acts{display:flex;gap:8px;flex-wrap:wrap}
 .cpmix button{min-height:38px;padding:0 13px;border-radius:10px;border:1px solid rgba(255,255,255,.16);font-size:13px}
 .tag.nrg{color:var(--warn)}
+.djlibpanel .sh{flex-wrap:wrap;row-gap:6px}#setall{font-size:12.5px;white-space:nowrap}
+#autodj.on svg{animation:autopulse 1.6s ease-in-out infinite}
+@keyframes autopulse{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(1.12);opacity:.75}}
 .tag.dz{color:#a238ff;border-color:#a238ff55}
 .dzinfo{font-size:12.5px;color:var(--muted);margin-top:8px}
 .rollb{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}.rollb .lnk{font-size:12.5px;color:var(--muted)}
@@ -948,6 +951,7 @@ kbd{font-size:11px;background:rgba(255,255,255,.06);border:1px solid rgba(255,25
       </section>
       <section class="djlibpanel">
         <div class="sh"><h2>Bibliothèque</h2><span class="count" id="anacount"></span><div class="sp"></div>
+          <button class="lnk" id="setall" title="Ajoute à la liste de soirée tous les morceaux affichés ici (ou seulement ceux de ta recherche)">Tout ajouter à la liste</button>
           <label class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="djq" placeholder="Rechercher…"></label></div>
         <div class="list" id="djlib"></div>
       </section>
@@ -1259,6 +1263,7 @@ function thumb(id, dur, play, img){
 }
 /* Étiquette qualité : « Opus 141 → MP3 192 kbps » quand la source est connue */
 function qtag(x){
+  if (x.local) return `<span class="tag" title="Morceau que tu as mis toi-même dans le dossier MP3">Ton fichier${x.quality ? ' · ' + x.quality + ' kbps' : ''}</span>`;
   if (x.auto && !x.analysed) return '';
   const src = x.srcAbr ? `${x.srcCodec ? x.srcCodec + ' ' : ''}${x.srcAbr} → ` : '';
   const title = x.srcAbr ? `Source ${x.srcCodec || ''} ${x.srcAbr} kbps : un MP3 ${x.quality} kbps en conserve toute la qualité` : '';
@@ -1308,6 +1313,9 @@ async function api(path, body){
 
 /* --- Ajout --- */
 const DZ_RE = /deezer\.com\/(\w{2}(-\w{2})?\/)?(playlist|album)\/\d+|deezer\.page\.link\/|link\.deezer\.com\/|dzr\.page\.link\//;
+// Retour sur la fenêtre : le moteur revérifie le dossier MP3 (fichiers ajoutés ou supprimés à la main)
+let libScanAt = 0;
+window.addEventListener('focus', () => { if (Date.now() - libScanAt > 15000) { libScanAt = Date.now(); api('/api/libscan', {}).catch(() => {}); } });
 function extract(text){ return [...new Set((String(text).match(/https?:\/\/[^\s"'<>]+/g) || []))]; }
 async function add(text){
   const urls = extract(text);
@@ -1406,6 +1414,7 @@ document.addEventListener('drop', e => { e.preventDefault(); add(e.dataTransfer.
 
 /* --- Journal des versions : ajouter une entrée en tête à chaque évolution --- */
 const CHANGELOG = [
+  ['4.4', '13/12/2026', ['Bibliothèque : les morceaux que tu poses toi-même dans le dossier MP3 (et ses sous-dossiers) apparaissent tout seuls, avec leur titre, leur artiste et leur pochette, prêts pour le Mix et l’Auto-DJ', 'Le dossier est revérifié au démarrage, quand tu reviens sur la fenêtre et toutes les 90 secondes ; un fichier supprimé du dossier disparaît aussi de la liste', 'Mix : bouton « Tout ajouter à la liste » pour mettre toute la bibliothèque (ou ta recherche) dans la liste de soirée d’un coup', 'Bouton Auto-DJ : nouvelle icône « lecture en boucle » (l’ancienne ressemblait à un chargement bloqué), animée seulement quand l’Auto-DJ tourne']],
   ['4.3.1', '02/12/2026', ['Nouveau logo (lecture + téléchargement + étincelle IA), affiché dans la barre des tâches, la barre de titre, le raccourci du bureau et sur la télécommande du téléphone']],
   ['4.3', '02/12/2026', ['Playlists et albums Deezer : colle le lien, chaque titre est retrouvé sur YouTube (version album en priorité) et enregistré avec le nom, l’album et la pochette de Deezer', 'Suivi des playlists Deezer : les titres que tu y ajoutes se téléchargent tout seuls', 'Titre Deezer introuvable : la loupe te laisse choisir toi-même la bonne version', 'Paramètres > Mises à jour : bouton « Revenir à la version précédente »']],
   ['4.2.1', '24/11/2026', ['Correction : YT MP3 ne s’arrête plus quand sa fenêtre reste longtemps ouverte en arrière-plan (Edge la met en veille) ; il ne s’arrête que si la fenêtre est vraiment fermée']],
@@ -3016,6 +3025,14 @@ djListOutputs();
 /* ===================== Liste de soirée + Auto-DJ ===================== */
 const SET = { ids: LSJ.get('djset', []), played: new Set(), now: null };
 const setSave = () => LSJ.set('djset', SET.ids);
+// Toute la bibliothèque du Mix (ou le résultat de la recherche) dans la liste de soirée, dans l'ordre affiché
+function setAddAll(){
+  const f = ($('#djq').value || '').toLowerCase();
+  const ids = (state.history || []).filter(x => x.exists && x.uploader !== 'Mix YT MP3' && x.uploader !== 'Mixtape YT MP3' && (!f || (x.title + ' ' + x.uploader).toLowerCase().includes(f))).map(x => x.id).filter(id => !SET.ids.includes(id));
+  if (!ids.length) { toast(SET.ids.length ? 'Tous ces morceaux sont déjà dans la liste' : 'Aucun morceau à ajouter', 'err'); return; }
+  SET.ids.push(...ids); setSave(); djRenderSet(); djRenderLib(true);
+  toast(`${ids.length} morceau${ids.length > 1 ? 'x' : ''} ajouté${ids.length > 1 ? 's' : ''} à la liste de soirée`, 'ok');
+}
 function setAdd(id){
   if (SET.ids.includes(id)) { SET.ids = SET.ids.filter(x => x !== id); toast('Retiré de la liste de soirée'); }
   else { SET.ids.push(id); toast('Ajouté à la liste de soirée'); }
@@ -3065,7 +3082,9 @@ const startPoint = d => d.hot[0] !== null ? d.hot[0] : (d.bpm ? d.b0 : 0);
 DJ.auto = false;
 function autoBtn(){
   const b = $('#autodj'); if (!b) return;
-  b.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v4M12 18v4M4.9 4.9l2.8 2.8M16.3 16.3l2.8 2.8M2 12h4M18 12h4M4.9 19.1l2.8-2.8M16.3 7.7l2.8-2.8"/></svg><span>Auto-DJ${DJ.auto ? ' activé' : ''}</span>`;
+  // Icône « lecture en boucle » (l'ancienne ressemblait à un chargement bloqué) ; elle s'anime seulement quand l'Auto-DJ tourne
+  b.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 2l4 4-4 4"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/><path d="M10.5 9.5v5l4-2.5z" fill="currentColor" stroke-width="1.2"/></svg><span>Auto-DJ${DJ.auto ? ' activé' : ''}</span>`;
+  b.title = DJ.auto ? 'Auto-DJ en marche : clique pour reprendre la main' : 'Lance l’Auto-DJ : la soirée s’enchaîne toute seule';
   b.classList.toggle('on', DJ.auto);
 }
 function autoToggle(){
@@ -3141,7 +3160,7 @@ function djRenderSet(){
       ${thumb(x.vid, '', false, x.thumb)}
       <div class="meta"><div class="t">${esc(x.title)}</div><div class="s">${esc(x.uploader)}${inf.bpm ? ` · ${fr1(inf.bpm)} BPM` : ''}${inf.key && inf.key.cam ? ` · ${inf.key.cam}` : ''}</div></div>
       <button class="ib" data-setrm="${i}" title="Retirer de la liste">${I.x}</button></div>`;
-  }).join('') : `<div class="setempty">Ajoute des morceaux avec le bouton <b>+</b> de la bibliothèque.<br>Sans liste, l'Auto-DJ choisit lui-même des morceaux compatibles.</div>`;
+  }).join('') : `<div class="setempty">${(state.history || []).some(x => x.exists) ? `Ajoute des morceaux avec le bouton <b>+</b> au bout de chaque titre, dans la <b>Bibliothèque</b> juste en dessous, ou d’un coup avec <b>Tout ajouter à la liste</b>.` : `Ta bibliothèque est vide : télécharge des morceaux, ou mets tes fichiers dans le dossier MP3 (bouton « Dossier MP3 » en bas à gauche).`}<br>Sans liste, l'Auto-DJ choisit lui-même des morceaux compatibles.</div>`;
 }
 $('#setlist').addEventListener('click', e => {
   const b = e.target.closest('[data-setrm]'); if (!b) return;
@@ -3163,6 +3182,7 @@ $('#setsort').onclick = () => {
 };
 $('#setclear').onclick = () => { if (!SET.ids.length || !confirm('Vider la liste de soirée ?')) return; SET.ids = []; SET.played.clear(); setSave(); djRenderSet(); djRenderLib(true); };
 $('#autodj').onclick = autoToggle;
+$('#setall').onclick = setAddAll;
 autoBtn();
 
 /* ---------- Tracklist de soirée : ce qui passe vraiment dans la salle ---------- */
@@ -3479,7 +3499,7 @@ function render(s){
     <div class="item ${x.exists ? '' : 'missing'} ${P.id === x.id ? 'playing' : ''}" ${x.exists ? `data-act="play" data-id="${x.id}" style="cursor:pointer"` : ''}>
       ${thumb(x.vid, x.duration, x.exists, x.thumb).replace('</div>', P.id === x.id ? `</div><div class="eq ${P.playing ? '' : 'paused'}"><i></i><i></i><i></i></div>` : '</div>')}
       <div class="meta"><div class="t">${esc(x.title)}</div>
-        <div class="s">${esc(x.uploader)}<span class="dot">•</span>${x.exists ? mb(x.size) : 'Fichier introuvable'}<span class="dot">•</span>${esc(x.date)}${qtag(x)}${x.splitDir ? '<span class="tag">Découpée</span>' : ''}${x.part ? `<span class="tag">Piste ${x.part}</span>` : ''}</div>${sepHtml(x)}${splitHtml(x)}</div>
+        <div class="s">${x.uploader ? esc(x.uploader) + '<span class="dot">•</span>' : ''}${x.exists ? mb(x.size) : 'Fichier introuvable'}<span class="dot">•</span>${esc(x.date)}${qtag(x)}${x.splitDir ? '<span class="tag">Découpée</span>' : ''}${x.part ? `<span class="tag">Piste ${x.part}</span>` : ''}</div>${sepHtml(x)}${splitHtml(x)}</div>
       <div class="acts">
         ${canSplit(x) && !x.split ? `<button class="ib" data-act="split" data-id="${x.id}" title="Découper cette mixtape en morceaux (l'original reste intact)">${I.cut}</button>` : ''}
         ${x.exists && !x.sep && !(x.voix && x.instru) ? `<button class="ib" data-act="separate" data-id="${x.id}" title="Séparer voix / instrumental">${I.split}</button>` : ''}
@@ -5806,6 +5826,110 @@ $script:pl = @{ status = 'vide' }
 $script:plProc = $null
 $script:news = New-Object System.Collections.ArrayList   # messages à afficher dans la fenêtre
 $script:newsN = 0
+# =====================================================================
+#  Bibliothèque : les morceaux posés à la main dans le dossier MP3 apparaissent aussi
+# =====================================================================
+$LibExt = @('.mp3', '.m4a', '.aac', '.wav', '.flac', '.ogg', '.opus')
+$script:lib = @{ job = $null; last = [datetime]::MinValue; want = $true; root = '' }
+function Get-LibCandidates {
+    $root = Get-Out
+    $known = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
+    $skipDirs = @((Get-UserSoundsDir), $Data)
+    foreach ($h in $history) {
+        foreach ($x in @((Get-HistPath $h), $h.voix, $h.instru)) { if ($x) { [void]$known.Add([string]$x) } }
+        if ($h.splitDir) { $skipDirs += [string]$h.splitDir }
+    }
+    $limit = (Get-Date).AddSeconds(-20)   # fichier en cours d'écriture (téléchargement, mixtape…) : on attend qu'il soit fini
+    $new = New-Object System.Collections.ArrayList
+    foreach ($f in @(Get-ChildItem -LiteralPath $root -File -Recurse -ErrorAction SilentlyContinue)) {
+        if ($LibExt -notcontains $f.Extension.ToLower()) { continue }
+        if ($known.Contains($f.FullName) -or $f.LastWriteTime -gt $limit) { continue }
+        if ($f.Name -match ' \((Voix|Instrumental)\)\.mp3$' -or $f.Name.StartsWith('.')) { continue }
+        $skip = $false; foreach ($d in $skipDirs) { if ($d -and $f.FullName.StartsWith($d.TrimEnd('\', '/') + [IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase)) { $skip = $true; break } }
+        if ($skip) { continue }
+        [void]$new.Add($f.FullName)
+        if ($new.Count -ge 400) { break }
+    }
+    return @($new)
+}
+function Start-LibScan {
+    $script:lib.want = $false; $script:lib.last = Get-Date
+    # Morceaux importés dont le fichier a été supprimé ou déplacé : retirés de la bibliothèque
+    $gone = @($history | Where-Object { $_.local -and -not (Test-Path -LiteralPath (Get-HistPath $_)) })
+    if ($gone.Count) { foreach ($g in $gone) { $history.Remove($g) }; Save-History }
+    $paths = Get-LibCandidates
+    if (-not $paths.Count) { return }
+    $covers = Join-Path $Data 'pochettes'
+    $script:lib.job = Start-Job -ArgumentList $Ffmpeg, (Join-Path $Bin 'ffprobe.exe'), ($paths -join '|'), $covers, (Join-Path $Data 'scan.json') -ScriptBlock {
+        param($ffmpeg, $ffprobe, $joined, $covers, $tmp)
+        if (-not (Test-Path -LiteralPath $ffprobe)) { $ffprobe = 'ffprobe' }
+        [void](New-Item -ItemType Directory -Path $covers -Force)
+        foreach ($p in ($joined -split '\|')) {
+            $r = @{ path = $p; title = ''; artist = ''; album = ''; secs = 0; kbps = 0; cover = '' }
+            try {
+                Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue
+                & $ffprobe -v error -show_entries 'format=duration,bit_rate:format_tags=title,artist,album:stream=codec_type,bit_rate:stream_disposition=attached_pic' -of json -o $tmp -i $p 2>$null
+                $j = [IO.File]::ReadAllText($tmp, [Text.Encoding]::UTF8) | ConvertFrom-Json
+                $t = $j.format.tags
+                if ($t) { foreach ($n in $t.PSObject.Properties) { switch ($n.Name.ToLower()) { 'title' { $r.title = [string]$n.Value } 'artist' { $r.artist = [string]$n.Value } 'album' { $r.album = [string]$n.Value } } } }
+                $r.secs = [int][math]::Round([double]::Parse([string]$j.format.duration, [Globalization.CultureInfo]::InvariantCulture))
+                $au = @($j.streams | Where-Object { $_.codec_type -eq 'audio' -and $_.bit_rate })[0]   # débit de l'audio seul (sans la pochette)
+                $br = $(if ($au) { $au.bit_rate } else { $j.format.bit_rate })
+                if ($br) { $r.kbps = [int][math]::Round([double]$br / 1000) }
+                if (@($j.streams | Where-Object { $_.codec_type -eq 'video' -and $_.disposition.attached_pic -eq 1 }).Count) {
+                    $id = [guid]::NewGuid().ToString('N').Substring(0, 12); $jpg = Join-Path $covers "$id.jpg"
+                    & $ffmpeg -nostdin -v error -y -i $p -an -frames:v 1 -vf 'scale=320:-2' $jpg 2>$null
+                    if (Test-Path -LiteralPath $jpg) { $r.cover = "$id.jpg" }
+                }
+            } catch {}
+            $r
+        }
+        Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue
+    }
+}
+# « 01 - IGottaFeeling » → « IGottaFeeling » ; « Artiste - Titre » → artiste + titre
+function Get-NameFromFile([string]$path) {
+    $n = [IO.Path]::GetFileNameWithoutExtension($path) -replace '_', ' '
+    $n = ($n -replace '^\s*\d{1,3}\s*[-.)–]\s*', '').Trim()
+    if ($n -match '^(.+?)\s+[-–]\s+(.+)$') { return @{ artist = $Matches[1].Trim(); title = $Matches[2].Trim() } }
+    return @{ artist = ''; title = $n }
+}
+function Update-LibScan {
+    $j = $script:lib.job
+    if ($j) {
+        if ($j.State -eq 'Running' -or $j.State -eq 'NotStarted') { return }
+        $res = @(Receive-Job $j -ErrorAction SilentlyContinue | Where-Object { $_ -is [hashtable] })
+        Remove-Job $j -Force -ErrorAction SilentlyContinue; $script:lib.job = $null
+        $known = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
+        foreach ($h in $history) { [void]$known.Add((Get-HistPath $h)) }
+        $n = 0
+        foreach ($r in $res) {
+            if (-not $r.path -or $known.Contains($r.path) -or -not (Test-Path -LiteralPath $r.path)) { continue }
+            $fi = Get-Item -LiteralPath $r.path; $fn = Get-NameFromFile $r.path
+            $title = $(if ($r.title) { $r.title } else { $fn.title }); $artist = $(if ($r.artist) { $r.artist } else { $fn.artist })
+            $sec = [int]$r.secs
+            $h = [PSCustomObject]@{
+                id = [guid]::NewGuid().ToString('N').Substring(0, 10); vid = ''; title = $title; uploader = $artist
+                duration = $(if ($sec) { '{0}:{1:00}' -f [math]::Floor($sec / 60), ($sec % 60) } else { '' })
+                file = $fi.Name; path = $fi.FullName; size = $fi.Length; quality = [int]$r.kbps
+                srcAbr = 0; srcCodec = ''; thumb = $(if ($r.cover) { "/pochette/$($r.cover)" } else { '' }); normalized = $false; trimmed = $false; cleaned = $false
+                chapters = $null; date = $fi.LastWriteTime.ToString('dd/MM/yyyy HH:mm'); local = $true
+            }
+            [void]$history.Insert(0, $h); [void]$known.Add($fi.FullName); $n++
+        }
+        if ($n) {
+            Save-History
+            Add-News ("$n morceau" + $(if ($n -gt 1) { 'x' } else { '' }) + ' trouvé' + $(if ($n -gt 1) { 's' } else { '' }) + ' dans ton dossier MP3 et ajouté' + $(if ($n -gt 1) { 's' } else { '' }) + ' à la bibliothèque')
+            Write-Log "Bibliothèque : $n fichier(s) du dossier MP3 ajouté(s)"
+        }
+        return
+    }
+    if ($script:current) { return }   # téléchargement en cours : on scanne après
+    $root = Get-Out
+    if ($script:lib.root -ne $root) { $script:lib.root = $root; $script:lib.want = $true }   # dossier MP3 changé dans les paramètres
+    if ($script:lib.want -or ((Get-Date) - $script:lib.last).TotalSeconds -ge 90) { Start-LibScan }
+}
+
 function Add-News([string]$t) { $script:newsN++; [void]$script:news.Add(@{ n = $script:newsN; text = $t }); while ($script:news.Count -gt 6) { $script:news.RemoveAt(0) } }
 
 function Get-ListId([string]$u) { $m = [regex]::Match($u, '[?&]list=([\w-]+)'); if ($m.Success) { return $m.Groups[1].Value }; return '' }
@@ -6718,7 +6842,7 @@ function Get-State {
             voix = [bool]($_.voix -and (Test-Path -LiteralPath $_.voix))
             instru = [bool]($_.instru -and (Test-Path -LiteralPath $_.instru))
             sep = $(if ($sq = Find-Sep $_.id) { @{ status = $sq.status; progress = $sq.progress; error = $sq.error } } else { $null })
-            chapters = $_.chapters; fromMix = $_.fromMix; part = $_.part
+            chapters = $_.chapters; fromMix = $_.fromMix; part = $_.part; local = [bool]$_.local
             splitDir = $(if ($_.splitDir -and (Test-Path -LiteralPath $_.splitDir)) { $_.splitDir } else { '' })
             split = $(if ($sp = Find-Split $_.id) { @{ status = $sp.status; progress = $sp.progress; done = $sp.done; total = $sp.total; error = $sp.error } } else { $null })
         }
@@ -6769,6 +6893,11 @@ function Invoke-Request($ctx) {
     if ($ctx.Method -eq 'GET') {
         if ($path -eq '/' -or $path -eq '/index.html') { Send $ctx 200 $Html 'text/html; charset=utf-8'; return }
         if ($IconPng.ContainsKey($path)) { Send-Bytes $ctx $IconPng[$path] 'image/png'; return }
+        if ($path -match '^/pochette/([0-9a-f]{12}\.jpg)$') {
+            $f = Join-Path (Join-Path $Data 'pochettes') $Matches[1]
+            if (Test-Path -LiteralPath $f) { Send-Bytes $ctx ([IO.File]::ReadAllBytes($f)) 'image/jpeg' } else { Send $ctx 404 '' 'text/plain' }
+            return
+        }
         if ($path -match '^/media/([A-Za-z0-9]+)/(orig|voix|instru)\.mp3$') {
             $h = Find-Hist $Matches[1]
             $f = $null
@@ -6833,6 +6962,7 @@ function Invoke-Request($ctx) {
             }
         }
         '/api/dismiss' { $it = Find-Queue $id; if ($it) { $queue.Remove($it) } }
+        '/api/libscan' { if (-not $script:lib.job -and ((Get-Date) - $script:lib.last).TotalSeconds -ge 5) { $script:lib.want = $true } }
         '/api/dzpick' {
             # Version choisie à la main pour un titre Deezer : on garde ses infos Deezer
             $it = Find-Queue ([string]$body.id); $u = [string]$body.url
@@ -7135,6 +7265,7 @@ while ($true) {
         try { Update-VoiceGen } catch { Write-LogOnce 'Update-VoiceGen' $_ }
         try { Update-SoundGen } catch { Write-LogOnce 'Update-SoundGen' $_ }
         try { Update-PackImport } catch { Write-LogOnce 'Update-PackImport' $_ }
+        try { Update-LibScan } catch { Write-LogOnce 'Update-LibScan' $_ }
         if ($CanSelfUpdate -and ($now - $script:lastUpdCheck).TotalSeconds -gt $UpdateEvery) { try { Start-UpdateCheck } catch {} }
         # Mise à jour programmée « à la fin des téléchargements » : on l'installe dès que tout est terminé
         if ($script:updateWhenIdle -and -not (Test-Busy)) {

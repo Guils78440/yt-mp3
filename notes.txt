@@ -1,5 +1,4 @@
-- Nouveau logo (lecture + téléchargement + étincelle IA), affiché dans la barre des tâches, la barre de titre, le raccourci du bureau et sur la télécommande du téléphone
-- Playlists et albums Deezer : colle le lien, chaque titre est retrouvé sur YouTube (version album en priorité) et enregistré avec le nom, l’album et la pochette de Deezer
-- Suivi des playlists Deezer : les titres que tu y ajoutes se téléchargent tout seuls
-- Titre Deezer introuvable : la loupe te laisse choisir toi-même la bonne version
-- Paramètres > Mises à jour : bouton « Revenir à la version précédente »
+- Bibliothèque : les morceaux que tu poses toi-même dans le dossier MP3 (et ses sous-dossiers) apparaissent tout seuls, avec leur titre, leur artiste et leur pochette, prêts pour le Mix et l’Auto-DJ
+- Le dossier est revérifié au démarrage, quand tu reviens sur la fenêtre et toutes les 90 secondes ; un fichier supprimé du dossier disparaît aussi de la liste
+- Mix : bouton « Tout ajouter à la liste » pour mettre toute la bibliothèque (ou ta recherche) dans la liste de soirée d’un coup
+- Bouton Auto-DJ : nouvelle icône « lecture en boucle » (l’ancienne ressemblait à un chargement bloqué), animée seulement quand l’Auto-DJ tourne
