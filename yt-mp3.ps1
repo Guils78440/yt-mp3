@@ -4,7 +4,7 @@
 # =====================================================================
 
 $ErrorActionPreference = 'Stop'
-$AppVersion = '4.5.1'   # à incrémenter à chaque évolution (voir CHANGELOG dans l'interface)
+$AppVersion = '4.5.2'   # à incrémenter à chaque évolution (voir CHANGELOG dans l'interface)
 # Dossier de l'application : celui du script (version installée) ou celui du .bat (version portable)
 $Root = $PSScriptRoot
 if ($env:YTMP3_DIR) { $Root = $env:YTMP3_DIR.TrimEnd('\', '/') }
@@ -1452,6 +1452,7 @@ document.addEventListener('drop', e => { e.preventDefault(); add(e.dataTransfer.
 
 /* --- Journal des versions : ajouter une entrée en tête à chaque évolution --- */
 const CHANGELOG = [
+  ['4.5.2', '13/12/2026', ['Mix plus fluide sur les PC modestes : chaque morceau chargé n’est plus téléchargé et décodé qu’une fois (au lieu de deux), et les calculs (forme d’onde, tempo, tonalité) se font en arrière-plan sans bloquer la fenêtre', 'Correction : l’analyse de fond de la bibliothèque se met en pause pendant que les platines jouent et pendant l’Auto-DJ (elle continuait avant, et faisait ramer la lecture)']],
   ['4.5.1', '13/12/2026', ['Correction : les morceaux trouvés dans un dossier gardent l’ordre des fichiers (01, 02, 03…) au lieu d’arriver à l’envers', 'Liste de soirée : bouton « Trier » avec 4 choix : dans l’ordre des fichiers (01, 02, 03…), aléatoire, alphabétique ou par tempo', 'Les questions de confirmation (supprimer, vider une liste, dossier pour l’Auto-DJ…) s’affichent dans une fenêtre aux couleurs de l’appli au lieu de la fenêtre blanche du navigateur ; pour un dossier : « Remplacer la liste », « Ajouter à la suite » ou « Annuler »', '« Dossier MP3 », « Afficher dans le dossier » et les autres boutons qui ouvrent l’explorateur : la fenêtre s’ouvre maintenant au premier plan, devant YT MP3']],
   ['4.5', '13/12/2026', ['Auto-DJ sur un dossier : bouton « Dossier… » à côté de l’Auto-DJ, tu choisis un dossier de ton PC (playlist, soirée…), ses morceaux forment la liste de soirée dans l’ordre des fichiers et l’Auto-DJ démarre', 'Les morceaux d’un dossier choisi ainsi se retirent de la bibliothèque sans jamais supprimer tes fichiers']],
   ['4.4', '13/12/2026', ['Bibliothèque : les morceaux que tu poses toi-même dans le dossier MP3 (et ses sous-dossiers) apparaissent tout seuls, avec leur titre, leur artiste et leur pochette, prêts pour le Mix et l’Auto-DJ', 'Le dossier est revérifié au démarrage, quand tu reviens sur la fenêtre et toutes les 90 secondes ; un fichier supprimé du dossier disparaît aussi de la liste', 'Mix : bouton « Tout ajouter à la liste » pour mettre toute la bibliothèque (ou ta recherche) dans la liste de soirée d’un coup', 'Bouton Auto-DJ : nouvelle icône « lecture en boucle » (l’ancienne ressemblait à un chargement bloqué), animée seulement quand l’Auto-DJ tourne']],
@@ -2274,7 +2275,7 @@ function djLoad(i, id, stem, quiet){
   const inf = djInfo(id); d.bpm = inf ? inf.bpm : null; d.b0 = inf ? inf.b0 : 0; d.key = inf ? inf.key : null;
   d.hot = djCuesOf(id);
   djSetSrc(d, 0, false);
-  djMeta(d); djAnalyse(d); djScratchPrep(d); djRenderLib(true); djRenderSet();
+  djMeta(d); djPrepare(d); djRenderLib(true); djRenderSet();
   if (!quiet) toast(`${x.title} chargé sur la platine ${d.L}`);
 }
 function djSetSrc(d, at, play){
@@ -2367,6 +2368,66 @@ function djAnalyseMono(id, mono, sr){
   inf.v = 3;
   djInfoSave(id, inf);
   return inf;
+}
+/* ---------- Préparation d'une platine : UN téléchargement, UN décodage, calculs dans un fil à part ----------
+   (avant : le fichier était téléchargé et décodé deux fois, et les calculs bloquaient la fenêtre → lecture saccadée sur un PC modeste) */
+function djWorkBody(m){
+  const x = m.L;
+  if (m.R) for (let i = 0; i < x.length; i++) x[i] = (x[i] + m.R[i]) / 2;
+  let a = x, sr = m.sr;
+  if (sr >= 20000) { const n = x.length >> 1; a = new Float32Array(n); for (let i = 0; i < n; i++) a[i] = (x[2 * i] + x[2 * i + 1]) / 2; sr = sr / 2; }   // 11 kHz pour l'analyse
+  const out = { mono: x }, nd = m.need || {};
+  if (m.peaks) { out.peaks = djPeaks(a, 1200); out.zp = djZoomPeaks(a, sr); }
+  if (nd.rhythm) out.r = djRhythm(a, sr);
+  if (nd.key) out.key = djKey(a, sr);
+  if (nd.energy) out.en = djEnergy(a, sr, (out.r && out.r.bpm) || m.bpm0 || 0);
+  return out;
+}
+let djWUrl = null;
+function djWork(m){
+  const tr = [m.L.buffer].concat(m.R ? [m.R.buffer] : []);
+  return new Promise(res => {
+    let w = null;
+    try {
+      if (!djWUrl) {
+        const src = [djFFT, djKey, djRhythm, djPeaks, djZoomPeaks, djEnergy, djWorkBody].map(f => f.toString()).join('\n')
+          + `\nconst NOTE_FR = ${JSON.stringify(NOTE_FR)}, KS_MAJ = ${JSON.stringify(KS_MAJ)}, KS_MIN = ${JSON.stringify(KS_MIN)};`
+          + `\nonmessage = e => { const o = djWorkBody(e.data), t = [o.mono.buffer]; if (o.peaks) t.push(o.peaks.buffer, o.zp.all.buffer, o.zp.low.buffer); postMessage(o, t); };`;
+        djWUrl = URL.createObjectURL(new Blob([src], { type: 'text/javascript' }));
+      }
+      w = new Worker(djWUrl);
+      w.onmessage = e => { w.terminate(); res(e.data); };
+      w.onerror = ev => { ev.preventDefault(); w.terminate(); res(djWorkBody(m)); };   // secours : calcul dans la fenêtre
+      w.postMessage(m, tr);
+    } catch { if (w) w.terminate(); res(djWorkBody(m)); }
+  });
+}
+async function djPrepare(d){
+  const id = d.id, stem = d.stem; d.scrBuf = null;
+  const same = () => d.id === id && d.stem === stem;
+  try {
+    const raw = await djFetchAll(url(id, stem));
+    if (!same()) return;
+    if (!raw) { d.peaks = 'x'; return; }   // fichier trop long (mixtape) : lecture sans forme d'onde
+    const ab = await new OfflineAudioContext(1, 1, 22050).decodeAudioData(raw);
+    if (!same()) return;
+    const inf = djInfo(id) || {};
+    const ana = stem === 'orig' && (!d.bpm || !d.key || !inf.e);
+    const need = ana ? { rhythm: !inf.bpm, key: !inf.key, energy: !inf.e } : {};
+    const L = new Float32Array(ab.getChannelData(0)), R = ab.numberOfChannels > 1 ? new Float32Array(ab.getChannelData(1)) : null;
+    const o = await djWork({ L, R, sr: ab.sampleRate, need, bpm0: inf.bpm || 0, peaks: true });
+    if (!same()) return;
+    d.scrBuf = { data: o.mono, sr: ab.sampleRate };
+    if (d.scrNode) d.scrNode.port.postMessage({ buf: o.mono, sr: ab.sampleRate });
+    d.peaks = o.peaks; d.zp = o.zp;
+    if (ana) {
+      const ni = Object.assign({}, djInfo(id) || {});
+      if (o.r) Object.assign(ni, o.r); if (o.key) ni.key = o.key; if (o.en) ni.e = o.en;
+      ni.v = 3; djInfoSave(id, ni);
+      d.bpm = ni.bpm || null; d.b0 = ni.b0 || 0; d.key = ni.key || null;
+    }
+    djMeta(d); djMeta(DJ.d[1 - d.i]); djRenderLib(true); djRenderSet();
+  } catch { if (d.id === id) d.peaks = 'x'; }
 }
 async function djAnalyse(d){
   const id = d.id, stem = d.stem;
@@ -2950,7 +3011,7 @@ function djRecToggle(){
     const b = e.target.closest('button'); if (!b || b.disabled || !d.id || b.dataset.s === d.stem) return;
     d.stem = b.dataset.s; d.peaks = null;
     if (d.hasStems) djStemGains(d); else djSetSrc(d, el.currentTime, !el.paused);   // morceau séparé : bascule instantanée
-    djScratchPrep(d); djMeta(d); djAnalyse(d);
+    djMeta(d); djPrepare(d);
   };
   const tempo = q('.dk-tempo');
   const setTempo = v => {   // réglage manuel : désactive SYNC
@@ -3356,7 +3417,8 @@ tlBtn();
 /* ---------- Analyse de fond : tempo et tonalité de toute la bibliothèque (onglet Mix ouvert) ---------- */
 let anaBusy = false;
 async function djAnalyseLibrary(){
-  if (anaBusy || !state || decks.some(a => !a.paused)) return;   // sur tous les écrans, mais pas pendant une lecture
+  // Sur tous les écrans, mais jamais pendant une lecture : ni le lecteur, ni les platines du Mix, ni l'Auto-DJ
+  if (anaBusy || !state || decks.some(a => !a.paused) || DJ.auto || DJ.d.some(d => d.id && !d.el.paused)) { if (DJ.auto || DJ.d.some(d => d.id && !d.el.paused)) $('#anacount').textContent = ''; return; }
   const todo = (state.history || []).filter(x => x.exists && x.uploader !== 'Mix YT MP3' && x.uploader !== 'Mixtape YT MP3' && !LSJ.get('anaskip', {})[x.id] && !((djInfo(x.id) || {}).v >= 3));
   $('#anacount').textContent = todo.length ? `analyse du tempo, de la tonalité et de l’énergie… (${todo.length} restant${todo.length > 1 ? 's' : ''})` : '';
   if (!todo.length) return;
@@ -3364,7 +3426,12 @@ async function djAnalyseLibrary(){
   const x = todo[0];
   try {
     const r = await djDecode(url(x.id, 'orig'));
-    if (r) djAnalyseMono(x.id, r.mono, r.sr);
+    if (r) {
+      const inf = Object.assign({}, djInfo(x.id) || {});
+      const o = await djWork({ L: new Float32Array(r.mono), R: null, sr: r.sr, need: { rhythm: !inf.bpm, key: !inf.key, energy: !inf.e }, bpm0: inf.bpm || 0 });
+      if (o.r) Object.assign(inf, o.r); if (o.key) inf.key = o.key; if (o.en) inf.e = o.en;
+      inf.v = 3; djInfoSave(x.id, inf);
+    }
     else { const sk = LSJ.get('anaskip', {}); sk[x.id] = 1; LSJ.set('anaskip', sk); }   // fichier trop long : ignoré
   } catch { const sk = LSJ.get('anaskip', {}); sk[x.id] = 1; LSJ.set('anaskip', sk); }
   anaBusy = false;

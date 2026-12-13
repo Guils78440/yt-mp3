@@ -1,3 +1,5 @@
+- Mix plus fluide sur les PC modestes : chaque morceau chargé n’est plus téléchargé et décodé qu’une fois (au lieu de deux), et les calculs (forme d’onde, tempo, tonalité) se font en arrière-plan sans bloquer la fenêtre
+- Correction : l’analyse de fond de la bibliothèque se met en pause pendant que les platines jouent et pendant l’Auto-DJ (elle continuait avant, et faisait ramer la lecture)
 - Correction : les morceaux trouvés dans un dossier gardent l’ordre des fichiers (01, 02, 03…) au lieu d’arriver à l’envers
 - Liste de soirée : bouton « Trier » avec 4 choix : dans l’ordre des fichiers (01, 02, 03…), aléatoire, alphabétique ou par tempo
 - Les questions de confirmation (supprimer, vider une liste, dossier pour l’Auto-DJ…) s’affichent dans une fenêtre aux couleurs de l’appli au lieu de la fenêtre blanche du navigateur ; pour un dossier : « Remplacer la liste », « Ajouter à la suite » ou « Annuler »
